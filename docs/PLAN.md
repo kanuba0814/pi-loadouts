@@ -254,7 +254,7 @@ evals/cases/*.yaml    # 这份 loadout 的回归用例
 
 1. ~~`pl doctor`~~ ✅
 2. ~~worker/terra-ledger + requireWorktree + verify~~ ✅
-3. ~~Claude Code skill `pi-loadout`（pi-func 项目级，T5 通过）~~ ✅；全局安装到 `~/.claude/skills/`
+3. ~~Claude Code skill `pi-loadout`（pi-func 项目级，T5 通过；已软链到 `~/.claude/skills/`，在 pi-func 内外都只出现一份）~~ ✅
 4. E1 基线：用 3–5 个 pi-func 历史调查任务，对比 Claude 自己探索和 pi scout 的主上下文 token 与正确率。
 5. `pl eval`：每个 loadout 的 `evals/cases`（把 minicalc 的 A/B 固化为 worker 回归用例），eval 结果写入 git notes。
 

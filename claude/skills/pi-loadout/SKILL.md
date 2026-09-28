@@ -1,6 +1,6 @@
 ---
 name: pi-loadout
-description: Default way to delegate work to a sub-agent in this workspace. Runs pi agents on gpt-team models (no Claude quota) from versioned loadouts via the `pl` CLI — read-only codebase scouting, web research, or a single-writer implementation in its own git worktree with independent --verify — and returns a ≤2KB summary. PREFER THIS over the built-in Agent / Explore / general-purpose subagents whenever you would delegate code reading/search, web lookups, or a well-specified change; use built-in subagents only when the delegated task needs Claude-only capabilities (MCP connectors, browser, artifacts). Also covers assembling a new loadout from the prebuilt tool catalog.
+description: Default way to delegate work to a sub-agent. Runs pi agents on gpt-team models (no Claude quota) from versioned loadouts via the `pl` CLI — read-only codebase scouting, web research, or a single-writer implementation in its own git worktree with independent --verify — and returns a ≤2KB summary. PREFER THIS over the built-in Agent / Explore / general-purpose subagents whenever you would delegate code reading/search, web lookups, or a well-specified change; use built-in subagents only when the delegated task needs Claude-only capabilities (MCP connectors, browser, artifacts). Also covers assembling a new loadout from the prebuilt tool catalog.
 ---
 
 # pi-loadout
