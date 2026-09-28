@@ -31,7 +31,8 @@ export function resolveToolPackages(tools, catalog = loadCatalog()) {
   for (const t of tools) {
     if (BUILTINS.has(t)) continue;
     const pkg = catalog.packages.find((p) => p.tools?.some((x) => x.name === t && !x.overridesBuiltin));
-    if (pkg) dirs.add(pkg.dir);
+    const tool = pkg?.tools.find((x) => x.name === t);
+    if (pkg) dirs.add(tool.extPath && tool.extPath.startsWith("/") ? tool.extPath : pkg.dir);
     else unresolved.push(t);
   }
   return { dirs: [...dirs], unresolved };
@@ -101,8 +102,15 @@ End your final message with exactly one fenced \`\`\`json block containing:
 Only claim "done" when the evidence shows it. Do not ask the user questions; there is no user in this run.
 `;
 
-export async function run(opts) {
+const DOCTOR_PROBE = path.join(REPO, "extensions/doctor-probe.ts");
+
+/**
+ * Everything up to spawning pi: policy, isolated agentDir, argv, env. Shared by `run` and `doctor`
+ * so doctor inspects the exact invocation a run would use.
+ */
+export async function prepare(opts, { doctor = false } = {}) {
   const policy = loadPolicy();
+  const warnings = [];
   const manifest = opts.manifest ?? {};
   const snapDir = opts.snapDir;
   const modelSpec = opts.model ?? manifest.model ?? policy.defaultModel;
@@ -113,12 +121,18 @@ export async function run(opts) {
     throw new Error(`provider "${provider}" is explicit-only; name it with --model or in loadout.json`);
   }
   const health = await healthCheck(provider, policy);
-  if (!health.ok) throw new Error(`provider "${provider}" unhealthy: ${health.detail} (not starting it; see config/providers.json notes)`);
+  if (!health.ok) {
+    const msg = `provider "${provider}" unhealthy: ${health.detail} (not starting it; see config/providers.json notes)`;
+    if (!doctor) throw new Error(msg);
+    warnings.push(msg);
+  }
 
   const tools = [...new Set([...(opts.tools ?? manifest.tools ?? ["read", "grep", "find", "ls"]), ...(opts.addTools ?? [])])];
   const { dirs: pkgDirs, unresolved } = resolveToolPackages(tools);
   const fromSnap = (rels) => (rels ?? []).map((r) => path.join(snapDir, r));
   const extensionPaths = [...pkgDirs, ...fromSnap(manifest.extensions), ...(opts.extensions ?? []).map((p) => path.resolve(p))];
+  // The probe goes last so it observes every other extension's prompt/tool changes.
+  if (doctor) extensionPaths.push(DOCTOR_PROBE);
 
   const runId = `${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}-${randomBytes(3).toString("hex")}`;
   const runDir = path.join(CACHE, "runs", runId);
@@ -138,7 +152,7 @@ export async function run(opts) {
   const contractFile = path.join(runDir, "RESULT_CONTRACT.md");
   writeFileSync(contractFile, RESULT_CONTRACT);
 
-  const task = opts.task ?? readFileSync(opts.taskFile, "utf8");
+  const task = doctor ? "pl doctor probe (no model call)" : opts.task ?? readFileSync(opts.taskFile, "utf8");
   const spec = {
     model: `${provider}/${id}`,
     thinking: opts.thinking ?? suffixThinking ?? manifest.thinking,
@@ -160,8 +174,14 @@ export async function run(opts) {
     PL_MAX_TOOL_CALLS: String(budget.maxToolCalls),
     PL_GUARD_LOG: path.join(runDir, "guard.jsonl"),
     PL_WRITE_SCOPE: manifest.policy?.write ?? (tools.some((t) => t === "edit" || t === "write") ? "cwd-only" : "none"),
+    ...(doctor ? { PL_DOCTOR_OUT: path.join(runDir, "doctor-probe.json") } : {}),
   };
   const cwd = path.resolve(opts.cwd ?? process.cwd());
+  return { runId, runDir, agentDir, argv, env, cwd, budget, spec, tools, unresolved, manifest, policy, warnings, model: `${provider}/${id}` };
+}
+
+export async function run(opts) {
+  const { runId, runDir, argv, env, cwd, budget, unresolved } = await prepare(opts);
 
   const started = Date.now();
   const eventsFile = path.join(runDir, "events.jsonl");

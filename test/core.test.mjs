@@ -39,10 +39,12 @@ test("context=project keeps context files", () => {
 
 test("resolveToolPackages maps catalog tools to package dirs and leaves custom tools unresolved", () => {
   const catalog = { packages: [
-    { dir: "/web", tools: [{ name: "web_search" }, { name: "fetch_content" }] },
+    { dir: "/web", tools: [{ name: "web_search", extPath: "/web/index.ts" }, { name: "fetch_content", extPath: "/web/index.ts" }] },
+    { dir: "/old", tools: [{ name: "legacy_tool" }] },
     { dir: "/ccui", tools: [{ name: "read", overridesBuiltin: true }] },
   ] };
-  assert.deepEqual(resolveToolPackages(["read", "web_search", "fetch_content", "line_stats"], catalog), { dirs: ["/web"], unresolved: ["line_stats"] });
+  assert.deepEqual(resolveToolPackages(["read", "web_search", "fetch_content", "legacy_tool", "line_stats"], catalog),
+    { dirs: ["/web/index.ts", "/old"], unresolved: ["line_stats"] });
 });
 
 test("reduceEvents sums usage from a real run and keeps the final text", () => {

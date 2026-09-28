@@ -45,6 +45,9 @@ async function toolsFor(sdk, extensionPaths) {
     description: (t.description ?? "").split("\n")[0].slice(0, 200),
     params: Object.keys(t.parameters?.properties ?? {}),
     source: t.sourceInfo?.source,
+    // Exact extension entry file that registered the tool; loading it (not the package dir)
+    // avoids pulling in the package's bundled skills and prompts.
+    extPath: t.sourceInfo?.path,
     overridesBuiltin: t.sourceInfo?.source !== "builtin" && BUILTINS.has(t.name),
   }));
   session.dispose();

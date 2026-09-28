@@ -12,6 +12,7 @@ bin/pl catalog [--refresh]           # 预制工具列表：内置工具 + 已�
 bin/pl list                          # loadout 分支
 bin/pl run scout/luna-readonly --cwd REPO --task "..."
 bin/pl run --tools read,ls,my_tool --ext ./my_tool.ts --model gpt-team/gpt-5.6-terra:low --task "..."
+bin/pl doctor --all                   # 用真实 run 的 argv 启动 pi，在调用模型前退出，核对装配结果
 npm test                             # 单元测试，不调用 LLM
 ```
 

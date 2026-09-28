@@ -1,0 +1,48 @@
+{
+  "activeTools": [
+    "read",
+    "grep",
+    "find",
+    "ls"
+  ],
+  "allTools": [
+    {
+      "name": "read",
+      "source": "builtin",
+      "path": "<builtin:read>"
+    },
+    {
+      "name": "grep",
+      "source": "builtin",
+      "path": "<builtin:grep>"
+    },
+    {
+      "name": "find",
+      "source": "builtin",
+      "path": "<builtin:find>"
+    },
+    {
+      "name": "ls",
+      "source": "builtin",
+      "path": "<builtin:ls>"
+    }
+  ],
+  "selectedTools": [
+    "read",
+    "grep",
+    "find",
+    "ls"
+  ],
+  "contextFiles": [],
+  "skills": [],
+  "commands": [
+    {
+      "name": "llama",
+      "source": "extension"
+    }
+  ],
+  "model": "gpt-team/gpt-5.6-luna",
+  "thinking": "low",
+  "systemPromptChars": 2681,
+  "toolSchemaChars": 2687
+}

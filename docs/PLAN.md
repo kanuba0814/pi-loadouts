@@ -195,9 +195,33 @@ evals/cases/*.yaml    # 这份 loadout 的回归用例
 - F16：**不能靠模型可见文本判断 guard 是否拦截过**。scout 读到 `run.mjs` 里的 "pl guard:" 字符串，导致误判为 budget_exceeded。现在改为 guard 写旁路日志 `guard.jsonl`。
 - F17：`pi-mcp-extension` 和 `cc-my-pi` 的工具是在运行期或以覆盖内置工具的方式注册的；目录里把后者标成 `overridesBuiltin`，不参与自动映射。
 
+### pl doctor（2026-09-29，完成 T0.4 / T2）
+
+设计：doctor 不另做 SDK 模拟，而是调用 `prepare()`，生成与 `pl run` **完全相同的 argv 和 env**，只在末尾额外加载 `extensions/doctor-probe.ts`。probe 在 `before_agent_start` 中导出实际激活的工具、全部工具的来源、上下文文件、skill、模型、thinking、系统提示和工具 schema 的大小，然后 `process.exit(0)`，不发起任何 provider 请求（输出里出现 assistant `message_end` 即判 FAIL）。每份 loadout 检查约 0.6 秒。
+
+检查项：扩展加载、工具集精确相等、请求的工具都已注册、工具风险与策略冲突、内置工具被覆盖、上下文隔离、skill 必须来自快照、模型和 thinking、系统提示加工具 schema 的 token 估算（可设 `budget.maxSystemPromptTokens`；ninfer 还会给出 prefill 秒数估算）。用法：`pl doctor LOADOUT | --dir <worktree> | --all`，可附加 run 的临时选项（`--tools/--ext/--model/--context`）。
+
+负例矩阵（全部由真实 `pi` 进程验证）：
+
+| 用例 | 结果 |
+|------|------|
+| 不存在的工具 | FAIL exact tool set |
+| `ask_user_question` | FAIL：非 UI 模式下该工具不会注册，且属于 interactive 风险 |
+| read-only loadout 加上 `write` | FAIL tool risk |
+| 语法错误的现写扩展 | FAIL probe（pi 启动时就报 ParseError） |
+| openai-codex | FAIL prepare（denied） |
+| manifest 引用不存在的 skill | FAIL manifest |
+| `context=project`，cwd 在 pi-func 下 | WARN：加载了上层的 `~/pi-func/AGENTS.md`（F9 得到实证） |
+| `subagent`（修复前） | **FAIL skill isolation：pi-subagents 自带的 skill 漏了进来** |
+| cc-my-pi 的 Task 工具 | WARN：内置 `read` 被 cc-my-pi 覆盖 |
+
+- F18：`-e <包目录>` 按包规则加载，会把包里的 `skills/` 和 `prompts/` 一起带进来，`--no-skills` 挡不住（pi-subagents、pi-agent-teams 都受影响）。修复方法：catalog 记录每个工具的注册文件 `extPath`，run 只 `-e` 这个入口文件。修复后 `subagent` 的检查结果为 `skills: none`。
+- F19：`subagent` 工具的 schema 单独就有约 18k 字符（约 4.6k token），编排类工具对小模型或慢模型代价很高。
+- F20：`rpiv-ask-user-question` 在 `!ctx.hasUI` 时会自行移除工具，所以在 `-p` 模式下该工具必然缺失。doctor 的“请求了但从未注册”检查能捕捉这类条件注册。
+
 ## 8. 下一步（可回退的小步）
 
-1. `pl doctor <loadout>`：用 SDK 加载快照后精确比对工具集、列出实际加载的上下文文件、估算系统提示的 token 数（完成 T0.4 和 T2）。
+1. ~~`pl doctor`~~ ✅
 2. 为 worker 类 loadout 增加 `requireWorktree` 检查，再移植 `system-overrides/worker.md`，做出 `worker/terra-ledger`。
 3. 编写 Claude Code skill `pi-loadout`，进入 E1 基线测量。
 

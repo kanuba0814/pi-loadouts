@@ -5,6 +5,7 @@ import { parseArgs } from "node:util";
 import { scanCatalog } from "./catalog.mjs";
 import { listLoadouts, materialize, readManifest, REPO, resolveRef } from "./loadout.mjs";
 import { healthCheck, loadPolicy } from "./providers.mjs";
+import { doctor, formatDoctor } from "./doctor.mjs";
 import { formatSummary, loadCatalog, run } from "./run.mjs";
 
 const USAGE = `pl — Claude-assembled pi loadouts
@@ -22,7 +23,35 @@ const USAGE = `pl — Claude-assembled pi loadouts
       --context project|none                load AGENTS.md from cwd upwards (default: loadout or none)
       --max-tool-calls N  --max-minutes N   budget overrides
       --json                                print record.json instead of the summary
+  pl doctor [LOADOUT[@ref] | --dir DIR | --all] [run options]
+                                            load the exact run invocation, stop before any model call,
+                                            and check tools/context/skills/model/prompt size vs manifest
 `;
+
+const RUN_OPTIONS = {
+  task: { type: "string" }, "task-file": { type: "string" }, cwd: { type: "string" }, model: { type: "string" },
+  tools: { type: "string" }, "add-tool": { type: "string", multiple: true }, ext: { type: "string", multiple: true },
+  context: { type: "string" }, "max-tool-calls": { type: "string" }, "max-minutes": { type: "string" }, json: { type: "boolean" },
+};
+
+function runOpts(values) {
+  return {
+    task: values.task, taskFile: values["task-file"], cwd: values.cwd, model: values.model,
+    tools: values.tools?.split(",").map((s) => s.trim()).filter(Boolean), addTools: values["add-tool"],
+    extensions: values.ext, context: values.context,
+    budget: {
+      ...(values["max-tool-calls"] ? { maxToolCalls: Number(values["max-tool-calls"]) } : {}),
+      ...(values["max-minutes"] ? { maxMinutes: Number(values["max-minutes"]) } : {}),
+    },
+  };
+}
+
+function attachLoadout(opts, ref) {
+  const { ref: full, sha } = resolveRef(ref);
+  opts.snapDir = materialize(sha);
+  opts.manifest = readManifest(opts.snapDir);
+  return Object.assign(opts, { loadoutRef: full, sha });
+}
 
 const RISK = JSON.parse(readFileSync(path.join(REPO, "config/tool-risk.json"), "utf8"));
 
@@ -59,30 +88,37 @@ async function main(argv) {
     return 0;
   }
   if (cmd === "run") {
-    const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: {
-      task: { type: "string" }, "task-file": { type: "string" }, cwd: { type: "string" }, model: { type: "string" },
-      tools: { type: "string" }, "add-tool": { type: "string", multiple: true }, ext: { type: "string", multiple: true },
-      context: { type: "string" }, "max-tool-calls": { type: "string" }, "max-minutes": { type: "string" }, json: { type: "boolean" },
-    } });
+    const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: RUN_OPTIONS });
     if (!values.task && !values["task-file"]) throw new Error("--task or --task-file is required");
-    const opts = {
-      task: values.task, taskFile: values["task-file"], cwd: values.cwd, model: values.model,
-      tools: values.tools?.split(",").map((s) => s.trim()).filter(Boolean), addTools: values["add-tool"],
-      extensions: values.ext, context: values.context,
-      budget: {
-        ...(values["max-tool-calls"] ? { maxToolCalls: Number(values["max-tool-calls"]) } : {}),
-        ...(values["max-minutes"] ? { maxMinutes: Number(values["max-minutes"]) } : {}),
-      },
-    };
-    if (positionals[0]) {
-      const { ref, sha } = resolveRef(positionals[0]);
-      opts.snapDir = materialize(sha);
-      opts.manifest = readManifest(opts.snapDir);
-      Object.assign(opts, { loadoutRef: ref, sha });
-    }
+    const opts = runOpts(values);
+    if (positionals[0]) attachLoadout(opts, positionals[0]);
     const res = await run(opts);
     console.log(values.json ? JSON.stringify(res.record, null, 2) : formatSummary(res));
     return res.record.status === "ok" ? 0 : 2;
+  }
+  if (cmd === "doctor") {
+    const { values, positionals } = parseArgs({ args: rest, allowPositionals: true,
+      options: { ...RUN_OPTIONS, dir: { type: "string" }, all: { type: "boolean" } } });
+    const targets = values.all
+      ? listLoadouts().map((l) => l.split(" ")[0]).filter((r) => r.startsWith("loadout/") && !/\/v\d+$/.test(r))
+      : [positionals[0] ?? null];
+    let failed = 0;
+    for (const target of targets) {
+      const opts = runOpts(values);
+      let report;
+      try {
+        if (values.dir) {
+          opts.snapDir = path.resolve(values.dir);
+          opts.manifest = readManifest(opts.snapDir);
+        } else if (target) attachLoadout(opts, target);
+        report = await doctor(opts);
+      } catch (e) {
+        report = { ok: false, loadout: target ?? values.dir, checks: [{ level: "FAIL", check: "manifest", detail: e.message }] };
+      }
+      if (!report.ok) failed++;
+      console.log(values.json ? JSON.stringify(report, null, 2) : formatDoctor(report));
+    }
+    return failed ? 2 : 0;
   }
   console.log(USAGE);
   return cmd ? 1 : 0;

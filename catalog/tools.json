@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-28T14:55:55.275Z",
+  "generatedAt": "2026-09-28T15:03:32.599Z",
   "builtin": [
     {
       "name": "read",
@@ -10,6 +10,7 @@
         "limit"
       ],
       "source": "builtin",
+      "extPath": "<builtin:read>",
       "overridesBuiltin": false,
       "risk": "read"
     },
@@ -21,6 +22,7 @@
         "timeout"
       ],
       "source": "builtin",
+      "extPath": "<builtin:bash>",
       "overridesBuiltin": false,
       "risk": "exec"
     },
@@ -32,6 +34,7 @@
         "timeout"
       ],
       "source": "builtin",
+      "extPath": "<builtin:powershell>",
       "overridesBuiltin": false,
       "risk": "exec"
     },
@@ -43,6 +46,7 @@
         "edits"
       ],
       "source": "builtin",
+      "extPath": "<builtin:edit>",
       "overridesBuiltin": false,
       "risk": "write"
     },
@@ -54,6 +58,7 @@
         "content"
       ],
       "source": "builtin",
+      "extPath": "<builtin:write>",
       "overridesBuiltin": false,
       "risk": "write"
     },
@@ -70,6 +75,7 @@
         "limit"
       ],
       "source": "builtin",
+      "extPath": "<builtin:grep>",
       "overridesBuiltin": false,
       "risk": "read"
     },
@@ -82,6 +88,7 @@
         "limit"
       ],
       "source": "builtin",
+      "extPath": "<builtin:find>",
       "overridesBuiltin": false,
       "risk": "read"
     },
@@ -93,6 +100,7 @@
         "limit"
       ],
       "source": "builtin",
+      "extPath": "<builtin:ls>",
       "overridesBuiltin": false,
       "risk": "read"
     }
@@ -171,6 +179,7 @@
             "gate"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/pi-subagents/index.ts",
           "overridesBuiltin": false,
           "risk": "orchestration"
         },
@@ -184,6 +193,7 @@
             "timeoutMs"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/pi-subagents/index.ts",
           "overridesBuiltin": false,
           "risk": "orchestration"
         }
@@ -207,6 +217,7 @@
             "cursor"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/@ff-labs/pi-fff/src/index.ts",
           "overridesBuiltin": false,
           "risk": "read"
         },
@@ -221,6 +232,7 @@
             "cursor"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/@ff-labs/pi-fff/src/index.ts",
           "overridesBuiltin": false,
           "risk": "read"
         }
@@ -244,6 +256,7 @@
             "questions"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/@juicesharp/rpiv-ask-user-question/index.ts",
           "overridesBuiltin": false,
           "risk": "interactive"
         }
@@ -278,6 +291,7 @@
             "sessionMode"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/pi-agent-browser-native/dist/extensions/agent-browser/index.js",
           "overridesBuiltin": false,
           "risk": "network"
         }
@@ -306,6 +320,7 @@
             "rows"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/@99percentpeople/pi-background-tasks/index.min.js",
           "overridesBuiltin": false,
           "risk": "exec"
         },
@@ -317,6 +332,7 @@
             "timeout"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/@99percentpeople/pi-background-tasks/index.min.js",
           "overridesBuiltin": false,
           "risk": "exec"
         },
@@ -327,6 +343,7 @@
             "id"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/@99percentpeople/pi-background-tasks/index.min.js",
           "overridesBuiltin": false,
           "risk": "read"
         },
@@ -341,6 +358,7 @@
             "max_lines"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/@99percentpeople/pi-background-tasks/index.min.js",
           "overridesBuiltin": false,
           "risk": "read"
         },
@@ -353,6 +371,7 @@
             "signal"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/@99percentpeople/pi-background-tasks/index.min.js",
           "overridesBuiltin": false,
           "risk": "exec"
         },
@@ -364,6 +383,7 @@
             "force"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/@99percentpeople/pi-background-tasks/index.min.js",
           "overridesBuiltin": false,
           "risk": "exec"
         }
@@ -388,6 +408,7 @@
             "workflow"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/pi-web-access/index.ts",
           "overridesBuiltin": false,
           "risk": "network"
         },
@@ -404,6 +425,7 @@
             "provider"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/pi-web-access/index.ts",
           "overridesBuiltin": false,
           "risk": "network"
         },
@@ -423,6 +445,7 @@
             "auth"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/pi-web-access/index.ts",
           "overridesBuiltin": false,
           "risk": "network"
         },
@@ -441,6 +464,7 @@
             "findMode"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/pi-web-access/index.ts",
           "overridesBuiltin": false,
           "risk": "network"
         }
@@ -480,6 +504,7 @@
             "urgent"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/@tmustier/pi-agent-teams/extensions/teams/index.ts",
           "overridesBuiltin": false,
           "risk": "orchestration"
         }
@@ -523,6 +548,7 @@
             "limit"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/cc-my-pi/extensions/index.ts",
           "overridesBuiltin": true,
           "risk": "read"
         },
@@ -534,6 +560,7 @@
             "timeout"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/cc-my-pi/extensions/index.ts",
           "overridesBuiltin": true,
           "risk": "exec"
         },
@@ -545,6 +572,7 @@
             "edits"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/cc-my-pi/extensions/index.ts",
           "overridesBuiltin": true,
           "risk": "write"
         },
@@ -556,6 +584,7 @@
             "content"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/cc-my-pi/extensions/index.ts",
           "overridesBuiltin": true,
           "risk": "write"
         },
@@ -572,6 +601,7 @@
             "limit"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/cc-my-pi/extensions/index.ts",
           "overridesBuiltin": true,
           "risk": "read"
         },
@@ -584,6 +614,7 @@
             "limit"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/cc-my-pi/extensions/index.ts",
           "overridesBuiltin": true,
           "risk": "read"
         },
@@ -595,6 +626,7 @@
             "limit"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/cc-my-pi/extensions/index.ts",
           "overridesBuiltin": true,
           "risk": "read"
         },
@@ -609,6 +641,7 @@
             "metadata"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/cc-my-pi/extensions/index.ts",
           "overridesBuiltin": false,
           "risk": "unreviewed"
         },
@@ -617,6 +650,7 @@
           "description": "Use this tool to list all tasks in the task list.",
           "params": [],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/cc-my-pi/extensions/index.ts",
           "overridesBuiltin": false,
           "risk": "unreviewed"
         },
@@ -627,6 +661,7 @@
             "taskId"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/cc-my-pi/extensions/index.ts",
           "overridesBuiltin": false,
           "risk": "unreviewed"
         },
@@ -645,6 +680,7 @@
             "addBlockedBy"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/cc-my-pi/extensions/index.ts",
           "overridesBuiltin": false,
           "risk": "unreviewed"
         },
@@ -657,6 +693,7 @@
             "timeout"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/cc-my-pi/extensions/index.ts",
           "overridesBuiltin": false,
           "risk": "unreviewed"
         },
@@ -668,6 +705,7 @@
             "shell_id"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/cc-my-pi/extensions/index.ts",
           "overridesBuiltin": false,
           "risk": "unreviewed"
         },
@@ -681,6 +719,7 @@
             "max_turns"
           ],
           "source": "cli",
+          "extPath": "/home/user/.pi/agent/npm/node_modules/cc-my-pi/extensions/index.ts",
           "overridesBuiltin": false,
           "risk": "unreviewed"
         }
