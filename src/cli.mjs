@@ -21,6 +21,8 @@ const USAGE = `pl — Claude-assembled pi loadouts
       --add-tool NAME                       add one tool (repeatable)
       --ext FILE.ts                         load an ad-hoc extension, e.g. a freshly written tool (repeatable)
       --context project|none                load AGENTS.md from cwd upwards (default: loadout or none)
+      --new-worktree REPO                   run in a fresh worktree of REPO (branch pl/<runId>) — required by writer loadouts
+      --verify CMD                          acceptance command pl runs itself after pi exits (repeatable)
       --max-tool-calls N  --max-minutes N   budget overrides
       --json                                print record.json instead of the summary
   pl doctor [LOADOUT[@ref] | --dir DIR | --all] [run options]
@@ -31,14 +33,15 @@ const USAGE = `pl — Claude-assembled pi loadouts
 const RUN_OPTIONS = {
   task: { type: "string" }, "task-file": { type: "string" }, cwd: { type: "string" }, model: { type: "string" },
   tools: { type: "string" }, "add-tool": { type: "string", multiple: true }, ext: { type: "string", multiple: true },
-  context: { type: "string" }, "max-tool-calls": { type: "string" }, "max-minutes": { type: "string" }, json: { type: "boolean" },
+  context: { type: "string" }, "new-worktree": { type: "string" }, verify: { type: "string", multiple: true },
+  "max-tool-calls": { type: "string" }, "max-minutes": { type: "string" }, json: { type: "boolean" },
 };
 
 function runOpts(values) {
   return {
     task: values.task, taskFile: values["task-file"], cwd: values.cwd, model: values.model,
     tools: values.tools?.split(",").map((s) => s.trim()).filter(Boolean), addTools: values["add-tool"],
-    extensions: values.ext, context: values.context,
+    extensions: values.ext, context: values.context, newWorktree: values["new-worktree"], verify: values.verify,
     budget: {
       ...(values["max-tool-calls"] ? { maxToolCalls: Number(values["max-tool-calls"]) } : {}),
       ...(values["max-minutes"] ? { maxMinutes: Number(values["max-minutes"]) } : {}),

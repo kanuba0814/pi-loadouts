@@ -219,11 +219,44 @@ evals/cases/*.yaml    # 这份 loadout 的回归用例
 - F19：`subagent` 工具的 schema 单独就有约 18k 字符（约 4.6k token），编排类工具对小模型或慢模型代价很高。
 - F20：`rpiv-ask-user-question` 在 `!ctx.hasUI` 时会自行移除工具，所以在 `-p` 模式下该工具必然缺失。doctor 的“请求了但从未注册”检查能捕捉这类条件注册。
 
+### worker/terra-ledger 与 Claude Code 接入（2026-09-29，P3 与 P4 最小版）
+
+**worker loadout**：移植自 `system-overrides/worker.md`（原检查脚本 `check-terra-worker-prompt.sh` 通过）。改动：没有 `contact_supervisor`，遇到矛盾时以 `blocked` 结束并在 open_issues 中写明；结果块多带一个 `acceptance[]`；不提交改动，由 Claude 审查后合并。
+
+**harness 新增功能**
+- `--new-worktree REPO`：每次运行新建一个 worktree，分支为 `pl/<runId>`。`policy.requireWorktree` 下，cwd 不是 linked worktree 或者 worktree 不干净，就拒绝运行。
+- `--verify CMD`：pi 退出后由 pl 自己执行验收命令。验收只拦截“声称 done”的结果（`verify_failed`）；blocked 或 partial 的结果保持原状态，只记录验收输出。判定逻辑抽成纯函数 `decideStatus`，有单元测试覆盖。
+- `observed`：用 `git status -z` 得到实际改动，与结果中的 changed_files 不一致时给出警告，worker 自己提交了 commit 也给出警告。
+- 信号处理：pl 收到 SIGTERM/INT/HUP 时，会结束 pi 进程组，并照常写 `record.json`，状态为 `interrupted`。已实测没有孤儿进程。
+
+**真实验收**（fixture `minicalc`，隐藏验收测试放在 worktree 外，worker 看不到）
+
+| 用例 | 结果 |
+|------|------|
+| A：修 bug，新增 `s` 单位，非法输入抛 RangeError，label 调用方不受影响 | ok，232s，$0.066，16 次工具调用；pl 独立执行 `npm test` 和隐藏验收，均通过。worker 顺手修了 fixture 里 Node 24 不兼容的 `node --test test/`，并在报告里说明 |
+| B：binding decision（毫秒）与 AGENTS.md 及调用方（秒）矛盾 | worker 正确判为 **blocked**，给出 4 条 path:line 证据，改动为 0。发现 pl 的缺陷：基线就红的 verify 把状态覆盖成了 verify_failed，已修正为保持 `reported_blocked` |
+
+单元测试捕获的真实缺陷：`gitIn()` 会 trim 输出，吃掉 `git status` 第一行开头的空格，导致 `a.txt` 被识别成 `.txt`。已改用 `-z` 解析。
+
+**T5 consumer-seam（真实 `claude -p` 会话，cwd=pi-func，skill 以软链装在 `pi-func/.claude/skills/`）**
+
+| 轮次 | 变量 | 结果 |
+|------|------|------|
+| T5a | 初版 description | ❌ skill 已加载，但 Claude 选了内置 Explore（haiku）自己读文件，花费 $0.139 的 Claude 额度 |
+| T5b | description 改为“委派时优先使用，内置 subagent 只用于 Claude 独有的能力” | 路由正确（Skill → `pl run scout`），但按 skill 的要求放到后台运行，`-p` 会话退出时把 pl 杀掉，没有拿到结果 |
+| T5c | skill 改为 scout/research 在前台运行；worker 只有在交互会话里才放后台，headless 模式下前台运行并加 `--max-minutes 9` | ✅ Skill → pl 前台运行 → 仅凭摘要作答，结论正确（行号有 ±1 误差）。花费 $0.088 的 Claude 额度加上约 $0.004 的 gpt-team，用时 83s |
+
+- F21：Claude Code 的内置 Explore/Agent 天然会接住“委派给便宜 agent”这类请求，skill description 必须写明优先级，否则不会被选中。
+- F22：headless（`-p`）会话里，后台 Bash 会随会话结束被杀掉，也收不到完成通知；pl 必须能处理信号，skill 也必须区分交互模式和 headless 模式。
+- F23：scout 给出的行号有 ±1 误差。需要精确行号时，要求 scout 附上原文片段；这可以作为 scout 提示词的下一个单变量实验。
+
 ## 8. 下一步（可回退的小步）
 
 1. ~~`pl doctor`~~ ✅
-2. 为 worker 类 loadout 增加 `requireWorktree` 检查，再移植 `system-overrides/worker.md`，做出 `worker/terra-ledger`。
-3. 编写 Claude Code skill `pi-loadout`，进入 E1 基线测量。
+2. ~~worker/terra-ledger + requireWorktree + verify~~ ✅
+3. ~~Claude Code skill `pi-loadout`（pi-func 项目级，T5 通过）~~ ✅；全局安装到 `~/.claude/skills/`
+4. E1 基线：用 3–5 个 pi-func 历史调查任务，对比 Claude 自己探索和 pi scout 的主上下文 token 与正确率。
+5. `pl eval`：每个 loadout 的 `evals/cases`（把 minicalc 的 A/B 固化为 worker 回归用例），eval 结果写入 git notes。
 
 ### 原 P0 下一步（已被上面取代）
 

@@ -29,7 +29,7 @@ export function evaluate({ probe, prepared, snapDir, stderr, modelCalled }) {
   const add = (level, check, detail = "") => out.push({ level, check, detail });
   const { manifest, spec, tools, cwd, warnings } = prepared;
 
-  for (const w of warnings) add("WARN", "provider health", w);
+  for (const w of warnings) add("WARN", "prepare", w);
   if (modelCalled) add("FAIL", "no model call", "an assistant message was produced; probe did not stop before the provider request");
 
   const loadErrors = stderr.split("\n").filter((l) => /(failed to load|error loading|extension error|cannot find module)/i.test(l));

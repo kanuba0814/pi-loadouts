@@ -83,6 +83,18 @@ export function reduceEvents(events) {
   return s;
 }
 
+/** Pure: final run status. Order matters — infrastructure failures first, then the worker's claim, then pl's own verification. */
+export function decideStatus({ timedOut, exitCode, stopReason, guardBlocks = [], result, verify = [] }) {
+  if (timedOut) return "timeout";
+  if (exitCode !== 0 || stopReason === "error") return "error";
+  if (guardBlocks.some((b) => b.kind === "budget")) return "budget_exceeded";
+  if (!result) return "contract_violation";
+  if (result.status !== "done") return `reported_${result.status}`;
+  // Verification gates only a claimed success; a blocked/partial report keeps its status and the
+  // verify results are recorded as context (e.g. a baseline that was already red).
+  return verify.some((v) => v.exitCode !== 0) ? "verify_failed" : "ok";
+}
+
 /** Find the last ```json block carrying a "status" key in the final text. */
 export function parseResultBlock(text) {
   const blocks = [...(text ?? "").matchAll(/```json\s*\n([\s\S]*?)```/g)].map((m) => m[1]);
@@ -103,6 +115,50 @@ Only claim "done" when the evidence shows it. Do not ask the user questions; the
 `;
 
 const DOCTOR_PROBE = path.join(REPO, "extensions/doctor-probe.ts");
+
+const gitIn = (cwd, ...args) => execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" }).trim();
+
+/** True when cwd is a linked worktree (not the repository's main checkout). */
+export function isLinkedWorktree(cwd) {
+  try {
+    const gitDir = path.resolve(cwd, gitIn(cwd, "rev-parse", "--git-dir"));
+    const common = path.resolve(cwd, gitIn(cwd, "rev-parse", "--git-common-dir"));
+    return gitDir !== common;
+  } catch {
+    return false;
+  }
+}
+
+/** Paths changed relative to HEAD at start, from git's point of view (not the model's). */
+export function observeChanges(cwd, baseHead) {
+  // -z: NUL-separated, no trimming hazards; the leading status column can be a space.
+  const raw = execFileSync("git", ["-C", cwd, "status", "--porcelain=v1", "-z", "--untracked-files=all"], { encoding: "utf8" });
+  const parts = raw.split("\0").filter(Boolean);
+  const files = [];
+  for (let i = 0; i < parts.length; i++) {
+    files.push(parts[i].slice(3));
+    if (/^[RC]/.test(parts[i])) i++; // rename/copy: next entry is the source path
+  }
+  const head = gitIn(cwd, "rev-parse", "HEAD");
+  const commits = head === baseHead ? [] : gitIn(cwd, "log", "--format=%h %s", `${baseHead}..${head}`).split("\n");
+  return { files: files.sort(), commits, diffStat: gitIn(cwd, "diff", "--stat", baseHead) };
+}
+
+export function normalizeClaimed(cwd, files) {
+  return (files ?? []).map((f) => (path.isAbsolute(f) ? path.relative(cwd, f) : f)).sort();
+}
+
+function runVerify(cwd, cmds, env) {
+  return cmds.map((cmd) => {
+    const started = Date.now();
+    try {
+      const out = execFileSync("bash", ["-c", `${cmd} 2>&1`], { cwd, env, encoding: "utf8", timeout: 600_000 });
+      return { cmd, exitCode: 0, sec: (Date.now() - started) / 1000, tail: out.slice(-1500) };
+    } catch (e) {
+      return { cmd, exitCode: e.status ?? -1, sec: (Date.now() - started) / 1000, tail: String(e.stdout ?? e.message).slice(-1500) };
+    }
+  });
+}
 
 /**
  * Everything up to spawning pi: policy, isolated agentDir, argv, env. Shared by `run` and `doctor`
@@ -176,12 +232,32 @@ export async function prepare(opts, { doctor = false } = {}) {
     PL_WRITE_SCOPE: manifest.policy?.write ?? (tools.some((t) => t === "edit" || t === "write") ? "cwd-only" : "none"),
     ...(doctor ? { PL_DOCTOR_OUT: path.join(runDir, "doctor-probe.json") } : {}),
   };
-  const cwd = path.resolve(opts.cwd ?? process.cwd());
-  return { runId, runDir, agentDir, argv, env, cwd, budget, spec, tools, unresolved, manifest, policy, warnings, model: `${provider}/${id}` };
+  let cwd = path.resolve(opts.cwd ?? process.cwd());
+  let worktree = null;
+  if (opts.newWorktree && !doctor) {
+    const repo = path.resolve(opts.newWorktree);
+    const wt = path.join(CACHE, "worktrees", runId);
+    const branch = `pl/${runId}`;
+    gitIn(repo, "worktree", "add", "-q", "-b", branch, wt, "HEAD");
+    worktree = { repo, path: wt, branch };
+    cwd = wt;
+  }
+  if (manifest.policy?.requireWorktree) {
+    if (!isLinkedWorktree(cwd)) {
+      const msg = `loadout requires a linked git worktree as cwd (${cwd} is not); use --new-worktree <repo>`;
+      if (!doctor) throw new Error(msg);
+      warnings.push(msg);
+    } else if (!doctor && gitIn(cwd, "status", "--porcelain")) {
+      throw new Error(`worktree ${cwd} is dirty; start from a clean worktree so changes are attributable`);
+    }
+  }
+  return { worktree, runId, runDir, agentDir, argv, env, cwd, budget, spec, tools, unresolved, manifest, policy, warnings, model: `${provider}/${id}` };
 }
 
 export async function run(opts) {
-  const { runId, runDir, argv, env, cwd, budget, unresolved } = await prepare(opts);
+  const { runId, runDir, argv, env, cwd, budget, unresolved, worktree } = await prepare(opts);
+  let baseHead = null;
+  try { baseHead = gitIn(cwd, "rev-parse", "HEAD"); } catch {}
 
   const started = Date.now();
   const eventsFile = path.join(runDir, "events.jsonl");
@@ -189,9 +265,15 @@ export async function run(opts) {
   const events = [];
   let stderr = "";
   let timedOut = false;
+  let interrupted = null;
   const exitCode = await new Promise((resolve) => {
     const child = spawn("pi", argv, { cwd, env, stdio: ["ignore", "pipe", "pipe"], detached: true });
     const timer = setTimeout(() => { timedOut = true; try { process.kill(-child.pid, "SIGTERM"); } catch {} }, budget.maxMinutes * 60_000);
+    // If pl itself is terminated (e.g. the calling Claude Code session exits), stop pi and still
+    // write record.json instead of leaving a half-finished run.
+    const onSignal = (sig) => { interrupted = sig; try { process.kill(-child.pid, "SIGTERM"); } catch {} };
+    for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) process.once(sig, onSignal);
+    child.on("close", () => { for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) process.removeListener(sig, onSignal); });
     let buf = "";
     child.stdout.on("data", (chunk) => {
       out.write(chunk);
@@ -213,21 +295,29 @@ export async function run(opts) {
   const guardBlocks = existsSync(guardFile) ? readFileSync(guardFile, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)) : [];
   summary.blocked = guardBlocks.length;
   const result = parseResultBlock(summary.finalText);
-  let status;
-  if (timedOut) status = "timeout";
-  else if (exitCode !== 0 || summary.stopReason === "error") status = "error";
-  else if (guardBlocks.some((b) => b.kind === "budget")) status = "budget_exceeded";
-  else if (!result) status = "contract_violation";
-  else status = result.status === "done" ? "ok" : `reported_${result.status}`;
+
+  const warnings = [];
+  const observed = baseHead ? observeChanges(cwd, baseHead) : null;
+  if (observed && result) {
+    const claimed = normalizeClaimed(cwd, result.changed_files);
+    if (JSON.stringify(claimed) !== JSON.stringify(observed.files)) {
+      warnings.push(`changed_files mismatch: claimed [${claimed.join(", ")}] vs git [${observed.files.join(", ")}]`);
+    }
+  }
+  if (observed?.commits.length) warnings.push(`worker created commits: ${observed.commits.join("; ")}`);
+  const { PL_GUARD_LOG, PL_MAX_TOOL_CALLS, ...verifyEnv } = env;
+  const verify = !timedOut && !interrupted && opts.verify?.length ? runVerify(cwd, opts.verify, verifyEnv) : [];
+  const status = interrupted ? "interrupted" : decideStatus({ timedOut, exitCode, stopReason: summary.stopReason, guardBlocks, result, verify });
 
   const record = {
-    runId, status, exitCode, durationSec: Math.round((Date.now() - started) / 100) / 10,
+    runId, status, exitCode, interrupted, durationSec: Math.round((Date.now() - started) / 100) / 10,
     loadout: opts.loadoutRef ? { ref: opts.loadoutRef, sha: opts.sha } : { ref: "(ad-hoc)" },
     adhoc: {
       modelOverride: opts.model ?? null,
       extensions: (opts.extensions ?? []).map((p) => ({ path: path.resolve(p), sha256: createHash("sha256").update(readFileSync(p)).digest("hex") })),
     },
-    piVersion: piVersion(), cwd, argv, unresolvedTools: unresolved,
+    piVersion: piVersion(), cwd, worktree, argv, unresolvedTools: unresolved,
+    observed, verify, warnings,
     summary: { ...summary, finalText: undefined }, guardBlocks, result: result ?? null,
     stderrTail: stderr.slice(-2000), eventsFile,
   };
@@ -242,6 +332,10 @@ export function formatSummary({ record, finalText, runDir }, maxChars = 1500) {
     `loadout: ${record.loadout.ref}${record.loadout.sha ? "@" + record.loadout.sha.slice(0, 10) : ""}  model: ${s.models.join(",") || "-"}`,
     `turns ${s.turns}  tools ${s.toolCalls} (err ${s.toolErrors}, blocked ${s.blocked})  tok in ${s.tokens.input} out ${s.tokens.output} cache ${s.tokens.cacheRead}  cost $${s.cost.toFixed(4)}`,
   ];
+  if (record.worktree) lines.push(`worktree: ${record.worktree.path} (branch ${record.worktree.branch}; review, then merge or remove)`);
+  if (record.observed) lines.push(`git observed: ${record.observed.files.join(", ") || "no changes"}`);
+  for (const v of record.verify ?? []) lines.push(`verify ${v.exitCode === 0 ? "PASS" : "FAIL(" + v.exitCode + ")"}: ${v.cmd}${v.exitCode ? "\n" + v.tail.slice(-400) : ""}`);
+  for (const w of record.warnings ?? []) lines.push(`warning: ${w}`);
   if (record.unresolvedTools.length) lines.push(`unresolved tools (expected from custom extensions): ${record.unresolvedTools.join(",")}`);
   if (s.errorMessage) lines.push(`error: ${s.errorMessage}`);
   if (record.result) lines.push(`result: ${JSON.stringify(record.result).slice(0, maxChars)}`);

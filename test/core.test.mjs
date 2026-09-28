@@ -66,3 +66,14 @@ test("parseResultBlock takes the last json block with status and ignores others"
   assert.deepEqual(parseResultBlock(text), { status: "partial" });
   assert.equal(parseResultBlock("no blocks"), undefined);
 });
+
+test("decideStatus: verify gates only claimed success; infra failures win", async () => {
+  const { decideStatus } = await import("../src/run.mjs");
+  const base = { timedOut: false, exitCode: 0, guardBlocks: [], verify: [{ exitCode: 1 }] };
+  assert.equal(decideStatus({ ...base, result: { status: "done" } }), "verify_failed");
+  assert.equal(decideStatus({ ...base, result: { status: "done" }, verify: [{ exitCode: 0 }] }), "ok");
+  assert.equal(decideStatus({ ...base, result: { status: "blocked" } }), "reported_blocked");
+  assert.equal(decideStatus({ ...base, result: undefined }), "contract_violation");
+  assert.equal(decideStatus({ ...base, guardBlocks: [{ kind: "budget" }], result: { status: "done" } }), "budget_exceeded");
+  assert.equal(decideStatus({ ...base, timedOut: true, result: { status: "done" } }), "timeout");
+});
