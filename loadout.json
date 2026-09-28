@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "name": "worker/terra-ledger",
+  "purpose": "Single-writer implementation of one bounded, decision-complete task inside a dedicated git worktree; acceptance-ledger driven, verified at the consumer seam.",
+  "model": "gpt-team/gpt-5.6-terra",
+  "thinking": "medium",
+  "tools": ["read", "grep", "find", "ls", "bash", "edit", "write"],
+  "context": "project",
+  "policy": { "write": "cwd-only", "requireWorktree": true },
+  "budget": { "maxToolCalls": 80, "maxMinutes": 20, "maxSystemPromptTokens": 6000 },
+  "result": { "extraFields": ["acceptance"] }
+}
