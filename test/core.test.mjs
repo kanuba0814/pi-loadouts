@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import { checkProviders, splitModel } from "../src/providers.mjs";
+import { buildInvocation, parseResultBlock, reduceEvents, resolveToolPackages } from "../src/run.mjs";
+
+const fixture = (name) => readFileSync(path.join(import.meta.dirname, "fixtures", name), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+
+test("splitModel parses provider/id[:thinking] and rejects bare ids", () => {
+  assert.deepEqual(splitModel("gpt-team/gpt-5.6-terra:low"), { provider: "gpt-team", id: "gpt-5.6-terra", thinking: "low" });
+  assert.deepEqual(splitModel("openrouter/anthropic/claude-x"), { provider: "openrouter", id: "anthropic/claude-x", thinking: undefined });
+  assert.throws(() => splitModel("gpt-5.6"));
+});
+
+test("provider policy denies openai-codex and allows others", () => {
+  assert.throws(() => checkProviders(["openai-codex"]), /denied/);
+  assert.doesNotThrow(() => checkProviders(["gpt-team", "ninfer-tailscale", "deepseek"]));
+});
+
+test("buildInvocation isolates discovery and always loads the guard first", () => {
+  const argv = buildInvocation({
+    model: "gpt-team/gpt-5.6-luna", thinking: "low", tools: ["read", "web_search"],
+    extensionPaths: ["/pkg/web"], skillPaths: [], promptPaths: [], appendSystemFiles: ["/snap/APPEND_SYSTEM.md"],
+    context: "none", sessionDir: "/run/sessions", task: "-starts with dash",
+  });
+  for (const f of ["--no-extensions", "--no-skills", "--no-prompt-templates", "--no-approve", "--no-context-files", "--offline"]) assert.ok(argv.includes(f), f);
+  const e = argv.flatMap((a, i) => (a === "-e" ? [argv[i + 1]] : []));
+  assert.match(e[0], /extensions\/guard\.ts$/);
+  assert.deepEqual(e.slice(1), ["/pkg/web"]);
+  assert.deepEqual(argv.slice(-2), ["--", "-starts with dash"]);
+  assert.equal(argv[argv.indexOf("--tools") + 1], "read,web_search");
+});
+
+test("context=project keeps context files", () => {
+  const argv = buildInvocation({ model: "a/b", tools: ["read"], extensionPaths: [], context: "project", sessionDir: "/s", task: "t" });
+  assert.ok(!argv.includes("--no-context-files"));
+});
+
+test("resolveToolPackages maps catalog tools to package dirs and leaves custom tools unresolved", () => {
+  const catalog = { packages: [
+    { dir: "/web", tools: [{ name: "web_search" }, { name: "fetch_content" }] },
+    { dir: "/ccui", tools: [{ name: "read", overridesBuiltin: true }] },
+  ] };
+  assert.deepEqual(resolveToolPackages(["read", "web_search", "fetch_content", "line_stats"], catalog), { dirs: ["/web"], unresolved: ["line_stats"] });
+});
+
+test("reduceEvents sums usage from a real run and keeps the final text", () => {
+  const s = reduceEvents(fixture("adhoc-tool-run.jsonl"));
+  assert.equal(s.toolCalls, 2);
+  assert.ok(s.tokens.input > 0 && s.cost > 0);
+  assert.deepEqual(s.models, ["gpt-team/gpt-5.6-terra"]);
+  assert.equal(parseResultBlock(s.finalText)?.status, "done");
+});
+
+test("reduceEvents on a budget-terminated run has no result block", () => {
+  const s = reduceEvents(fixture("budget-run.jsonl"));
+  assert.equal(s.toolErrors, 1);
+  assert.equal(parseResultBlock(s.finalText), undefined);
+});
+
+test("parseResultBlock takes the last json block with status and ignores others", () => {
+  const text = 'x\n```json\n{"a":1}\n```\n```json\n{"status":"partial"}\n```\n```json\nnot json\n```';
+  assert.deepEqual(parseResultBlock(text), { status: "partial" });
+  assert.equal(parseResultBlock("no blocks"), undefined);
+});

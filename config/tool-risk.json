@@ -1,0 +1,11 @@
+{
+  "$comment": "Hand-reviewed risk class per tool. read | write | exec | network | orchestration | interactive. Tools missing here are 'unreviewed' and doctor warns.",
+  "read": "read", "grep": "read", "find": "read", "ls": "read", "ffgrep": "read", "fffind": "read",
+  "edit": "write", "write": "write",
+  "bash": "exec", "powershell": "exec",
+  "web_search": "network", "fetch_content": "network", "get_search_content": "network", "source_check": "network",
+  "agent_browser": "network",
+  "bg_start": "exec", "bg_wait": "exec", "bg_status": "read", "bg_logs": "read", "bg_send": "exec", "bg_kill": "exec",
+  "subagent": "orchestration", "subagent_wait": "orchestration", "teams": "orchestration",
+  "ask_user_question": "interactive"
+}

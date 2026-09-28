@@ -1,0 +1,691 @@
+{
+  "generatedAt": "2026-09-28T14:55:55.275Z",
+  "builtin": [
+    {
+      "name": "read",
+      "description": "Read the contents of a file. Supports text files and images (jpg, png, gif, webp, bmp). Images are sent as attachments. For text files, output is truncated to 2000 lines or 50KB (whichever is hit firs",
+      "params": [
+        "path",
+        "offset",
+        "limit"
+      ],
+      "source": "builtin",
+      "overridesBuiltin": false,
+      "risk": "read"
+    },
+    {
+      "name": "bash",
+      "description": "Execute a bash command in the current working directory. Returns stdout and stderr. Output is truncated to last 2000 lines or 50KB (whichever is hit first). If truncated, full output is saved to a tem",
+      "params": [
+        "command",
+        "timeout"
+      ],
+      "source": "builtin",
+      "overridesBuiltin": false,
+      "risk": "exec"
+    },
+    {
+      "name": "powershell",
+      "description": "Execute a PowerShell command in the current working directory. Returns stdout and stderr. Output is truncated to last 2000 lines or 50KB (whichever is hit first). If truncated, full output is saved to",
+      "params": [
+        "command",
+        "timeout"
+      ],
+      "source": "builtin",
+      "overridesBuiltin": false,
+      "risk": "exec"
+    },
+    {
+      "name": "edit",
+      "description": "Edit a single file using exact text replacement. Every edits[].oldText must match a unique, non-overlapping region of the original file. If two changes affect the same block or nearby lines, merge the",
+      "params": [
+        "path",
+        "edits"
+      ],
+      "source": "builtin",
+      "overridesBuiltin": false,
+      "risk": "write"
+    },
+    {
+      "name": "write",
+      "description": "Write content to a file. Creates the file if it doesn't exist, overwrites if it does. Automatically creates parent directories.",
+      "params": [
+        "path",
+        "content"
+      ],
+      "source": "builtin",
+      "overridesBuiltin": false,
+      "risk": "write"
+    },
+    {
+      "name": "grep",
+      "description": "Search file contents for a pattern. Returns matching lines with file paths and line numbers. Respects .gitignore. Output is truncated to 100 matches or 50KB (whichever is hit first). Long lines are tr",
+      "params": [
+        "pattern",
+        "path",
+        "glob",
+        "ignoreCase",
+        "literal",
+        "context",
+        "limit"
+      ],
+      "source": "builtin",
+      "overridesBuiltin": false,
+      "risk": "read"
+    },
+    {
+      "name": "find",
+      "description": "Search for files by glob pattern. Returns matching file paths relative to the search directory. Respects .gitignore. Output is truncated to 1000 results or 50KB (whichever is hit first).",
+      "params": [
+        "pattern",
+        "path",
+        "limit"
+      ],
+      "source": "builtin",
+      "overridesBuiltin": false,
+      "risk": "read"
+    },
+    {
+      "name": "ls",
+      "description": "List directory contents. Returns entries sorted alphabetically, with '/' suffix for directories. Includes dotfiles. Output is truncated to 500 entries or 50KB (whichever is hit first).",
+      "params": [
+        "path",
+        "limit"
+      ],
+      "source": "builtin",
+      "overridesBuiltin": false,
+      "risk": "read"
+    }
+  ],
+  "packages": [
+    {
+      "source": "npm:pi-subagents@0.48.0",
+      "dir": "/home/user/.pi/agent/npm/node_modules/pi-subagents",
+      "tools": [
+        {
+          "name": "subagent",
+          "description": "Run subagents only through { workflowScript }; omit action. Use action only for management/control actions.",
+          "params": [
+            "agent",
+            "resume",
+            "action",
+            "name",
+            "id",
+            "runId",
+            "dir",
+            "handoffPath",
+            "index",
+            "view",
+            "lines",
+            "topic",
+            "message",
+            "mode",
+            "steeringRecovery",
+            "additional",
+            "scope",
+            "target",
+            "focus",
+            "thinking",
+            "schedule",
+            "scheduleName",
+            "at",
+            "every",
+            "on",
+            "timezone",
+            "overlap",
+            "catchUp",
+            "missionId",
+            "mission",
+            "missionUpdate",
+            "missionStatus",
+            "missionScope",
+            "runMode",
+            "runStatus",
+            "summary",
+            "chainName",
+            "config",
+            "workflowScript",
+            "chatProgress",
+            "worktree",
+            "context",
+            "async",
+            "timeoutMs",
+            "maxRuntimeMs",
+            "turnBudget",
+            "toolBudget",
+            "usageBudget",
+            "agentScope",
+            "cwd",
+            "artifacts",
+            "includeProgress",
+            "share",
+            "sessionDir",
+            "control",
+            "output",
+            "outputMode",
+            "skill",
+            "model",
+            "outputSchema",
+            "agentContract",
+            "acceptance",
+            "gate"
+          ],
+          "source": "cli",
+          "overridesBuiltin": false,
+          "risk": "orchestration"
+        },
+        {
+          "name": "subagent_wait",
+          "description": "Block until background work owned by this session changes, then return.",
+          "params": [
+            "id",
+            "nonBlocking",
+            "all",
+            "timeoutMs"
+          ],
+          "source": "cli",
+          "overridesBuiltin": false,
+          "risk": "orchestration"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "source": "npm:@ff-labs/pi-fff@0.10.3",
+      "dir": "/home/user/.pi/agent/npm/node_modules/@ff-labs/pi-fff",
+      "tools": [
+        {
+          "name": "ffgrep",
+          "description": "Grep file contents. Smart-case, auto-detects regex vs literal, git-aware. Results are ranked by frecency (most-accessed files first); matches within a file stay in source order. Default limit 20.",
+          "params": [
+            "pattern",
+            "path",
+            "exclude",
+            "caseSensitive",
+            "context",
+            "limit",
+            "cursor"
+          ],
+          "source": "cli",
+          "overridesBuiltin": false,
+          "risk": "read"
+        },
+        {
+          "name": "fffind",
+          "description": "Fuzzy path search and glob search. Matches against the whole repo-relative path, not just the filename. Frecency-ranked, git-aware. Multi-word = narrower (AND). Default limit 30.",
+          "params": [
+            "pattern",
+            "path",
+            "exclude",
+            "limit",
+            "cursor"
+          ],
+          "source": "cli",
+          "overridesBuiltin": false,
+          "risk": "read"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "source": "npm:pi-cache-graph@1.0.2",
+      "dir": "/home/user/.pi/agent/npm/node_modules/pi-cache-graph",
+      "tools": [],
+      "errors": []
+    },
+    {
+      "source": "npm:@juicesharp/rpiv-ask-user-question@2.4.0",
+      "dir": "/home/user/.pi/agent/npm/node_modules/@juicesharp/rpiv-ask-user-question",
+      "tools": [
+        {
+          "name": "ask_user_question",
+          "description": "Ask the user one or more structured questions during execution. Use when you need to:",
+          "params": [
+            "questions"
+          ],
+          "source": "cli",
+          "overridesBuiltin": false,
+          "risk": "interactive"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "source": "npm:@juicesharp/rpiv-btw@2.8.0",
+      "dir": "/home/user/.pi/agent/npm/node_modules/@juicesharp/rpiv-btw",
+      "tools": [],
+      "errors": []
+    },
+    {
+      "source": "npm:pi-agent-browser-native",
+      "dir": "/home/user/.pi/agent/npm/node_modules/pi-agent-browser-native",
+      "tools": [
+        {
+          "name": "agent_browser",
+          "description": "Browse and interact with websites using agent-browser. Use this for reading live pages, opening known URLs, taking snapshots or screenshots, clicking links, filling forms, extracting page content, and",
+          "params": [
+            "script",
+            "args",
+            "semanticAction",
+            "qa",
+            "sourceLookup",
+            "networkSourceLookup",
+            "electron",
+            "job",
+            "stdin",
+            "outputPath",
+            "timeoutMs",
+            "sessionMode"
+          ],
+          "source": "cli",
+          "overridesBuiltin": false,
+          "risk": "network"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "source": "npm:@99percentpeople/pi-ssh-remote",
+      "dir": "/home/user/.pi/agent/npm/node_modules/@99percentpeople/pi-ssh-remote",
+      "tools": [],
+      "errors": []
+    },
+    {
+      "source": "npm:@99percentpeople/pi-background-tasks@2.1.0",
+      "dir": "/home/user/.pi/agent/npm/node_modules/@99percentpeople/pi-background-tasks",
+      "tools": [
+        {
+          "name": "bg_start",
+          "description": "Start a task asynchronously only when background execution is genuinely needed: for concurrent work, later interaction, or an explicit user request. Its unique name can immediately reference ordered f",
+          "params": [
+            "name",
+            "command",
+            "cwd",
+            "pty",
+            "cols",
+            "rows"
+          ],
+          "source": "cli",
+          "overridesBuiltin": false,
+          "risk": "exec"
+        },
+        {
+          "name": "bg_wait",
+          "description": "Wait for a finite task to finish or time out and include its latest pipe log line when available. Use bg_logs for full pipe output or PTY terminal output.",
+          "params": [
+            "id",
+            "timeout"
+          ],
+          "source": "cli",
+          "overridesBuiltin": false,
+          "risk": "exec"
+        },
+        {
+          "name": "bg_status",
+          "description": "Inspect task status and metadata or list current tasks, including each task's latest pipe log line when available. This is not a polling or waiting tool and does not return full or PTY output.",
+          "params": [
+            "id"
+          ],
+          "source": "cli",
+          "overridesBuiltin": false,
+          "risk": "read"
+        },
+        {
+          "name": "bg_logs",
+          "description": "Read retained pipe or PTY output when the latest pipe line returned by bg_wait or bg_status is insufficient. Place bg_logs after bg_wait in the same response when fuller final output is needed.",
+          "params": [
+            "id",
+            "tail",
+            "stream",
+            "from_line",
+            "max_lines"
+          ],
+          "source": "cli",
+          "overridesBuiltin": false,
+          "risk": "read"
+        },
+        {
+          "name": "bg_send",
+          "description": "Send text and terminal keys to a running task, or signal a running/disconnected adapter-owned task.",
+          "params": [
+            "id",
+            "input",
+            "signal"
+          ],
+          "source": "cli",
+          "overridesBuiltin": false,
+          "risk": "exec"
+        },
+        {
+          "name": "bg_kill",
+          "description": "Terminate a running or disconnected background task and report the result. Sends SIGTERM by default or SIGKILL with force=true; does not return process output.",
+          "params": [
+            "id",
+            "force"
+          ],
+          "source": "cli",
+          "overridesBuiltin": false,
+          "risk": "exec"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "source": "npm:pi-web-access@0.24.1",
+      "dir": "/home/user/.pi/agent/npm/node_modules/pi-web-access",
+      "tools": [
+        {
+          "name": "web_search",
+          "description": "Search the web using OpenAI, Brave, Parallel, Parallel MCP, TinyFish, Search1API, Searchinfinity, Querit, Tavily, Firecrawl, Jina, SERPdive, Kagi, Bocha, Ollama, SearXNG, DuckDuckGo, Exa, Perplexity, ",
+          "params": [
+            "query",
+            "queries",
+            "numResults",
+            "includeContent",
+            "recencyFilter",
+            "domainFilter",
+            "provider",
+            "workflow"
+          ],
+          "source": "cli",
+          "overridesBuiltin": false,
+          "risk": "network"
+        },
+        {
+          "name": "source_check",
+          "description": "Check a claim against web sources and return a bounded machine-readable research artifact with exact passage citations.",
+          "params": [
+            "claim",
+            "queries",
+            "numResults",
+            "fetchContent",
+            "recencyFilter",
+            "domainFilter",
+            "provider"
+          ],
+          "source": "cli",
+          "overridesBuiltin": false,
+          "risk": "network"
+        },
+        {
+          "name": "fetch_content",
+          "description": "Fetch URL(s) and extract readable content as markdown. Use mode \"raw\" for exact textual HTTP response bodies or mode \"answer\" with prompt to answer using only fetched content. Direct image URLs return",
+          "params": [
+            "url",
+            "urls",
+            "forceClone",
+            "prompt",
+            "mode",
+            "answerModel",
+            "timestamp",
+            "frames",
+            "model",
+            "auth"
+          ],
+          "source": "cli",
+          "overridesBuiltin": false,
+          "risk": "network"
+        },
+        {
+          "name": "get_search_content",
+          "description": "Retrieve bounded content slices or find matching passages in a previous web_search, source_check, or fetch_content call.",
+          "params": [
+            "responseId",
+            "query",
+            "queryIndex",
+            "url",
+            "urlIndex",
+            "offset",
+            "limit",
+            "findText",
+            "findMode"
+          ],
+          "source": "cli",
+          "overridesBuiltin": false,
+          "risk": "network"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "source": "npm:@tmustier/pi-agent-teams@0.5.5",
+      "dir": "/home/user/.pi/agent/npm/node_modules/@tmustier/pi-agent-teams",
+      "tools": [
+        {
+          "name": "teams",
+          "description": "Spawn comrade agents and delegate tasks. Each comrade is a child Pi process that executes work autonomously and reports back. You can also mutate existing tasks (assign, unassign, set status, dependen",
+          "params": [
+            "action",
+            "tasks",
+            "taskId",
+            "depId",
+            "assignee",
+            "status",
+            "name",
+            "message",
+            "reason",
+            "feedback",
+            "all",
+            "planRequired",
+            "teammates",
+            "maxTeammates",
+            "contextMode",
+            "workspaceMode",
+            "model",
+            "thinking",
+            "hookFailureAction",
+            "hookMaxReopensPerTask",
+            "hookFollowupOwner",
+            "hooksPolicyReset",
+            "urgent"
+          ],
+          "source": "cli",
+          "overridesBuiltin": false,
+          "risk": "orchestration"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "source": "npm:pi-mcp-extension",
+      "dir": "/home/user/.pi/agent/npm/node_modules/pi-mcp-extension",
+      "tools": [],
+      "errors": []
+    },
+    {
+      "source": "https://github.com/ayghri/i-have-adhd",
+      "dir": "/home/user/.pi/agent/git/github.com/ayghri/i-have-adhd",
+      "tools": [],
+      "errors": []
+    },
+    {
+      "source": "/home/user/.pi/agent/packages/pi-provider-sub2api-native",
+      "dir": "/home/user/.pi/agent/packages/pi-provider-sub2api-native",
+      "tools": [],
+      "errors": []
+    },
+    {
+      "source": "/home/user/.pi/agent/packages/claude-workbench",
+      "dir": "/home/user/.pi/agent/packages/claude-workbench",
+      "tools": [],
+      "errors": []
+    },
+    {
+      "source": "npm:cc-my-pi@1.4.1",
+      "dir": "/home/user/.pi/agent/npm/node_modules/cc-my-pi",
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read the contents of a file. Supports text files and images (jpg, png, gif, webp, bmp). Images are sent as attachments. For text files, output is truncated to 2000 lines or 50KB (whichever is hit firs",
+          "params": [
+            "path",
+            "offset",
+            "limit"
+          ],
+          "source": "cli",
+          "overridesBuiltin": true,
+          "risk": "read"
+        },
+        {
+          "name": "bash",
+          "description": "Execute a bash command in the current working directory. Returns stdout and stderr. Output is truncated to last 2000 lines or 50KB (whichever is hit first). If truncated, full output is saved to a tem",
+          "params": [
+            "command",
+            "timeout"
+          ],
+          "source": "cli",
+          "overridesBuiltin": true,
+          "risk": "exec"
+        },
+        {
+          "name": "edit",
+          "description": "Edit a single file using exact text replacement. Every edits[].oldText must match a unique, non-overlapping region of the original file. If two changes affect the same block or nearby lines, merge the",
+          "params": [
+            "path",
+            "edits"
+          ],
+          "source": "cli",
+          "overridesBuiltin": true,
+          "risk": "write"
+        },
+        {
+          "name": "write",
+          "description": "Write content to a file. Creates the file if it doesn't exist, overwrites if it does. Automatically creates parent directories.",
+          "params": [
+            "path",
+            "content"
+          ],
+          "source": "cli",
+          "overridesBuiltin": true,
+          "risk": "write"
+        },
+        {
+          "name": "grep",
+          "description": "Search file contents for a pattern. Returns matching lines with file paths and line numbers. Respects .gitignore. Output is truncated to 100 matches or 50KB (whichever is hit first). Long lines are tr",
+          "params": [
+            "pattern",
+            "path",
+            "glob",
+            "ignoreCase",
+            "literal",
+            "context",
+            "limit"
+          ],
+          "source": "cli",
+          "overridesBuiltin": true,
+          "risk": "read"
+        },
+        {
+          "name": "find",
+          "description": "Search for files by glob pattern. Returns matching file paths relative to the search directory. Respects .gitignore. Output is truncated to 1000 results or 50KB (whichever is hit first).",
+          "params": [
+            "pattern",
+            "path",
+            "limit"
+          ],
+          "source": "cli",
+          "overridesBuiltin": true,
+          "risk": "read"
+        },
+        {
+          "name": "ls",
+          "description": "List directory contents. Returns entries sorted alphabetically, with '/' suffix for directories. Includes dotfiles. Output is truncated to 500 entries or 50KB (whichever is hit first).",
+          "params": [
+            "path",
+            "limit"
+          ],
+          "source": "cli",
+          "overridesBuiltin": true,
+          "risk": "read"
+        },
+        {
+          "name": "TaskCreate",
+          "description": "Use this tool to create a structured task list for your current coding session. This helps you track progress, organize complex tasks, and demonstrate thoroughness to the user.",
+          "params": [
+            "subject",
+            "description",
+            "activeForm",
+            "agentType",
+            "metadata"
+          ],
+          "source": "cli",
+          "overridesBuiltin": false,
+          "risk": "unreviewed"
+        },
+        {
+          "name": "TaskList",
+          "description": "Use this tool to list all tasks in the task list.",
+          "params": [],
+          "source": "cli",
+          "overridesBuiltin": false,
+          "risk": "unreviewed"
+        },
+        {
+          "name": "TaskGet",
+          "description": "Use this tool to retrieve a task by its ID from the task list.",
+          "params": [
+            "taskId"
+          ],
+          "source": "cli",
+          "overridesBuiltin": false,
+          "risk": "unreviewed"
+        },
+        {
+          "name": "TaskUpdate",
+          "description": "Use this tool to update a task in the task list.",
+          "params": [
+            "taskId",
+            "status",
+            "subject",
+            "description",
+            "activeForm",
+            "owner",
+            "metadata",
+            "addBlocks",
+            "addBlockedBy"
+          ],
+          "source": "cli",
+          "overridesBuiltin": false,
+          "risk": "unreviewed"
+        },
+        {
+          "name": "TaskOutput",
+          "description": "- Retrieves output from a running or completed task (background shell, agent, or remote session)",
+          "params": [
+            "task_id",
+            "block",
+            "timeout"
+          ],
+          "source": "cli",
+          "overridesBuiltin": false,
+          "risk": "unreviewed"
+        },
+        {
+          "name": "TaskStop",
+          "description": "",
+          "params": [
+            "task_id",
+            "shell_id"
+          ],
+          "source": "cli",
+          "overridesBuiltin": false,
+          "risk": "unreviewed"
+        },
+        {
+          "name": "TaskExecute",
+          "description": "Execute one or more tasks as subagents.",
+          "params": [
+            "task_ids",
+            "additional_context",
+            "model",
+            "max_turns"
+          ],
+          "source": "cli",
+          "overridesBuiltin": false,
+          "risk": "unreviewed"
+        }
+      ],
+      "errors": []
+    }
+  ]
+}

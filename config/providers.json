@@ -1,0 +1,76 @@
+{
+  "$comment": "Provider policy for pi-loadouts. free = usable by default; explicit = only when a loadout/run names it; deny = never materialized into run auth.",
+  "providers": {
+    "gpt-team": {
+      "policy": "free",
+      "models": {
+        "gpt-5.6-luna": {
+          "role": "cheap/fast: scout, summarize, classify"
+        },
+        "gpt-5.6-terra": {
+          "role": "implementation worker"
+        },
+        "gpt-5.6-sol": {
+          "role": "planning, hard judgment"
+        },
+        "gpt-5.6": {
+          "role": "general"
+        },
+        "gpt-5.4-mini": {
+          "role": "cheap fallback"
+        }
+      },
+      "default": "gpt-5.6-luna"
+    },
+    "ninfer-tailscale": {
+      "policy": "free",
+      "healthCheck": "http://ninfer.tailnet:8080/v1/models",
+      "limits": {
+        "decodeTokPerSec": 22,
+        "prefillTokPerSec": 76,
+        "maxConcurrency": 2,
+        "maxContext": 110464
+      },
+      "notes": "Self-hosted qwen3.8-27B on RTX 2080 Ti. Slow prefill: keep prompts small (no-context, few tools). Service ninfer.service may be stopped; harness must health-check and never start it.",
+      "models": {
+        "qwen3.8-27b-ninfer": {
+          "role": "free local model for small-context tasks"
+        }
+      },
+      "default": "qwen3.8-27b-ninfer"
+    },
+    "gpt-team-classifier": {
+      "policy": "explicit"
+    },
+    "volcengine-agent-plan": {
+      "policy": "explicit"
+    },
+    "volcengine-coding-plan": {
+      "policy": "explicit",
+      "notes": "2026-09-28: 400 InvalidSubscription (CodingPlan expired)."
+    },
+    "deepseek": {
+      "policy": "explicit"
+    },
+    "kimi-coding": {
+      "policy": "explicit"
+    },
+    "openrouter": {
+      "policy": "explicit"
+    },
+    "4router-api": {
+      "policy": "explicit"
+    },
+    "4router-cheap": {
+      "policy": "explicit"
+    },
+    "4router-gpt-pro": {
+      "policy": "explicit"
+    },
+    "openai-codex": {
+      "policy": "deny",
+      "notes": "OAuth subscription reserved for the user; never used by loadouts."
+    }
+  },
+  "defaultModel": "gpt-team/gpt-5.6-luna"
+}

@@ -117,11 +117,11 @@ evals/cases/*.yaml    # 这份 loadout 的回归用例
 | T0.1 | 隔离 agentDir 可以正常运行 | ✅ F1 |
 | T0.2 | 本地目录 `-e` 可以加载 | ✅ F3 |
 | T0.3 | git file:// 源可以加载 | ❌ 静默失败，改用 archive 快照（F4/F5） |
-| T0.4 | 隔离 + `--no-*` 之后，工具集**恰好**等于 manifest，没有漏进 `bg_start`、fff、ssh 等全局工具 | 待测（SDK doctor 列出工具后精确比对） |
-| T0.5 | 并发跑两个 run，session、锁和缓存互不冲突 | 待测 |
-| T0.6 | OAuth provider 在隔离目录中刷新 token，是否会和全局 pi 竞争（F11） | 待测；备选方案是由启动器用 `pi auth print-bearer-token` 注入环境变量，或者只允许 API-key 类 provider |
-| T0.7 | json 事件流里的 usage 和成本能否稳定累加；`agent_settled` 能否作为结束判据 | 待测（1 次 luna 调用） |
-| T0.8 | `--tools` 白名单中包含扩展工具名时能否正确生效 | 待测 |
+| T0.4 | 隔离 + `--no-*` 之后，工具集**恰好**等于 manifest，没有漏进 `bg_start`、fff、ssh 等全局工具 | 部分验证：真实运行里只出现了声明过的工具；精确比对留给 `pl doctor` 做 |
+| T0.5 | 并发跑两个 run，session、锁和缓存互不冲突 | ✅ 5 个 run 并发，互不干扰（2026-09-28） |
+| T0.6 | OAuth provider 在隔离目录中刷新 token，是否会和全局 pi 竞争（F11） | ✅ 从源头规避：策略里 openai-codex 设为 deny；`materializeCredentials` 拒绝复制任何 OAuth 凭据 |
+| T0.7 | json 事件流里的 usage 和成本能否稳定累加；`agent_settled` 能否作为结束判据 | ✅ 单元测试用真实事件流做 fixture |
+| T0.8 | `--tools` 白名单中包含扩展工具名时能否正确生效 | ✅ `web_search`（预制包）和 `line_stats`（现写）都生效 |
 
 **T1 单元测试（无 LLM，每次提交都跑）**：manifest schema 正例和反例；ref 解析（分支、tag、SHA，以及不存在的 ref 必须报错）；物化幂等且只读；argv golden 测试（manifest 对应的 argv 快照）；事件解析器用录制好的 JSONL fixture 验证（正常、工具报错、中途 abort、缺失 result 块）。
 
@@ -163,6 +163,44 @@ evals/cases/*.yaml    # 这份 loadout 的回归用例
 - E1 没有达到通过线：说明卸载本身价值不足，停止 P4 之后的阶段，回头复盘任务粒度。
 - 任何需要修改用户全局 `~/.pi/agent` 或外部工作区的步骤，都必须先征得用户同意。
 
-## 8. 下一步（P0，可回退的小步）
+## 7.5 进展（2026-09-28，P0 完成，P1 最小版可用）
+
+**模型策略**（`config/providers.json`，`pl models`）
+
+| 策略 | provider | 说明 |
+|------|----------|------|
+| free | gpt-team | 默认 `gpt-5.6-luna`；terra 做实施，sol 做判断。实测 luna 一次 scout 约 $0.003–0.008，terra 一次约 $0.027 |
+| free | ninfer-tailscale / qwen3.8-27b-ninfer | 运行前做健康检查。**当前宕机**：`ninfer.service` 于 09-22 正常退出（status 0），处于 inactive；harness 不会自行启动它。prefill 约 76 tok/s，只适合小上下文任务（`context:none`、少量工具） |
+| explicit | deepseek、openrouter、kimi-coding、4router-*、volcengine-* 等 | 必须在 `--model` 或 loadout 中点名才会使用。volcengine-coding-plan 订阅已过期（400 InvalidSubscription） |
+| deny | openai-codex | 留给用户的 OAuth 订阅，永不进入 run 的 auth.json |
+
+**预制工具列表**（`catalog/tools.json`，`pl catalog [--refresh]`）：用 SDK 无 LLM 地扫描 8 个内置工具和已安装包里的 30+ 个工具，并按 `config/tool-risk.json` 标注风险类别（read/write/exec/network/orchestration/interactive/unreviewed）。manifest 或 `--tools` 中写到的工具名会自动映射到提供它的包目录，再用 `-e` 加载。
+
+**现写工具和指定模型**：`pl run --ext ./my_tool.ts --add-tool my_tool --model provider/id[:thinking]`。record 会记录现写扩展的 sha256 和模型覆盖情况；模型在运行前按隔离环境的 `--list-models` 校验，找不到时列出可用 id。
+
+**真实运行验收**（5 个并发 run，全部为真实 LLM 调用）
+
+| 用例 | 结果 |
+|------|------|
+| scout/luna-readonly 读代码并定位 | ok，40s，$0.004，引用的 path:line 正确 |
+| 现写 `line_stats` 工具 + 换用 terra | ok，37s，$0.027，确实调用了现写工具 |
+| research/web-luna 使用预制 web_search 和 fetch_content | ok，40s，$0.008，查到 npm 最新版本是 0.87.1（本机为 0.86.0） |
+| guard 负例：写 cwd 以外的路径、`git push` | 两者都被拦截（guard.jsonl 记录 2 条），cwd 内的写入成功，/tmp 下没有生成文件 |
+| 工具调用预算为 2 | `budget_exceeded` |
+| openai-codex / qwen / 错误的模型 id | 分别报 denied、unhealthy、not available 并列出可用 id，都没有发起 LLM 调用 |
+
+**新发现的事实**
+- F14：隔离的 agentDir 缺少 `bin/`（fd、rg）时，内置 `find` 会报 "fd is not available"。现在把全局 `~/.pi/agent/bin` 软链进去。
+- F15：SDK 的 `createAgentSession({tools:[…]})` 会让 `getAllTools()` 只返回白名单里的工具。扫描目录时不能传 `tools`。
+- F16：**不能靠模型可见文本判断 guard 是否拦截过**。scout 读到 `run.mjs` 里的 "pl guard:" 字符串，导致误判为 budget_exceeded。现在改为 guard 写旁路日志 `guard.jsonl`。
+- F17：`pi-mcp-extension` 和 `cc-my-pi` 的工具是在运行期或以覆盖内置工具的方式注册的；目录里把后者标成 `overridesBuiltin`，不参与自动映射。
+
+## 8. 下一步（可回退的小步）
+
+1. `pl doctor <loadout>`：用 SDK 加载快照后精确比对工具集、列出实际加载的上下文文件、估算系统提示的 token 数（完成 T0.4 和 T2）。
+2. 为 worker 类 loadout 增加 `requireWorktree` 检查，再移植 `system-overrides/worker.md`，做出 `worker/terra-ledger`。
+3. 编写 Claude Code skill `pi-loadout`，进入 E1 基线测量。
+
+### 原 P0 下一步（已被上面取代）
 
 写 `probes/t0-4-tool-isolation.mjs`：用 SDK 在隔离 agentDir 中按一份手写 manifest 加载资源，打印实际的工具、skill 和上下文文件，并和 manifest 比较。不调用 LLM，结果只有 red 或 green。
