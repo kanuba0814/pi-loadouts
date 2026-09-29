@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "research/web-luna",
   "purpose": "Web lookup with prebuilt pi-web-access tools; returns sourced answer.",
-  "model": "gpt-team/gpt-5.6-luna",
+  "model": "gpt-team/gpt-6-luna",
   "thinking": "low",
   "tools": ["web_search", "fetch_content", "get_search_content"],
   "context": "none",
