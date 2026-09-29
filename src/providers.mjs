@@ -25,8 +25,16 @@ export function checkProviders(providers, policy = loadPolicy()) {
   }
 }
 
-/** Write auth.json + models.json into agentDir containing only the given providers. */
-export function materializeCredentials(agentDir, providers) {
+/** Throws when the provider has restrictModels and the id is not one of its listed models. */
+export function checkModel(provider, id, policy = loadPolicy()) {
+  const p = policy.providers[provider];
+  if (p?.restrictModels && !p.models?.[id]) {
+    throw new Error(`model "${provider}/${id}" is not allowed; ${provider} permits only: ${Object.keys(p.models ?? {}).join(", ")}`);
+  }
+}
+
+/** Write auth.json + models.json into agentDir containing only the given providers (and allowed models). */
+export function materializeCredentials(agentDir, providers, policy = loadPolicy()) {
   const auth = JSON.parse(readFileSync(path.join(GLOBAL_AGENT_DIR, "auth.json"), "utf8"));
   const models = JSON.parse(readFileSync(path.join(GLOBAL_AGENT_DIR, "models.json"), "utf8"));
   const outAuth = {};
@@ -36,7 +44,13 @@ export function materializeCredentials(agentDir, providers) {
       if (auth[p].type === "oauth") throw new Error(`provider "${p}" uses OAuth; loadouts only copy API-key credentials`);
       outAuth[p] = auth[p];
     }
-    if (models.providers?.[p]) outProviders[p] = models.providers[p];
+    const def = models.providers?.[p];
+    if (!def) continue;
+    const rule = policy.providers[p];
+    // Restricted providers expose only allowed ids, so pi cannot fall back to a disallowed model.
+    outProviders[p] = rule?.restrictModels
+      ? { ...def, models: (def.models ?? []).filter((m) => rule.models?.[m.id]) }
+      : def;
   }
   writeFileSync(path.join(agentDir, "auth.json"), JSON.stringify(outAuth, null, 2), { mode: 0o600 });
   writeFileSync(path.join(agentDir, "models.json"), JSON.stringify({ providers: outProviders }, null, 2), { mode: 0o600 });

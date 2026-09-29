@@ -5,7 +5,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { createWriteStream, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { CACHE, REPO } from "./loadout.mjs";
-import { GLOBAL_AGENT_DIR, checkProviders, healthCheck, loadPolicy, materializeCredentials, splitModel } from "./providers.mjs";
+import { GLOBAL_AGENT_DIR, checkModel, checkProviders, healthCheck, loadPolicy, materializeCredentials, splitModel } from "./providers.mjs";
 import { piVersion } from "./pi-sdk.mjs";
 
 const BUILTINS = new Set(["read", "bash", "powershell", "edit", "write", "grep", "find", "ls"]);
@@ -173,6 +173,7 @@ export async function prepare(opts, { doctor = false } = {}) {
   const { provider, id, thinking: suffixThinking } = splitModel(modelSpec);
   const providers = [...new Set([provider, ...(manifest.providers ?? [])])];
   checkProviders(providers, policy);
+  checkModel(provider, id, policy);
   if (policy.providers[provider]?.policy === "explicit" && !opts.model && !manifest.model) {
     throw new Error(`provider "${provider}" is explicit-only; name it with --model or in loadout.json`);
   }
@@ -194,7 +195,7 @@ export async function prepare(opts, { doctor = false } = {}) {
   const runDir = path.join(CACHE, "runs", runId);
   const agentDir = path.join(runDir, "agent");
   mkdirSync(agentDir, { recursive: true });
-  materializeCredentials(agentDir, providers);
+  materializeCredentials(agentDir, providers, policy);
   // pi keeps helper binaries (fd, rg) in <agentDir>/bin; without them built-in find/grep fail offline.
   const globalBin = path.join(GLOBAL_AGENT_DIR, "bin");
   if (existsSync(globalBin)) symlinkSync(globalBin, path.join(agentDir, "bin"));
