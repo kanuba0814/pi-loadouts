@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "name": "research/deep-luna",
+  "purpose": "Multi-source research (papers, repos, community threads) with local file reading; returns a sourced report. For topics too broad for research/web-luna's 6-minute budget.",
+  "model": "gpt-team/gpt-6-luna",
+  "thinking": "medium",
+  "tools": ["web_search", "fetch_content", "get_search_content", "read", "grep", "find", "ls"],
+  "context": "none",
+  "policy": { "write": "none" },
+  "budget": { "maxToolCalls": 60, "maxMinutes": 20 }
+}
