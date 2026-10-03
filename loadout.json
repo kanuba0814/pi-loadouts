@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "agent/general-sol",
   "purpose": "General-purpose delegated agent (like a Claude Code general-purpose subagent, non-Claude model): investigate, run commands, research the web, and make changes in its own git worktree.",
-  "model": "gpt-team/gpt-6-sol",
+  "model": "gpt-team/gpt-6.1-sol",
   "thinking": "medium",
   "tools": ["read", "grep", "find", "ls", "bash", "edit", "write", "web_search", "fetch_content", "get_search_content"],
   "context": "project",
