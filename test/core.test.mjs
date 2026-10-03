@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { checkProviders, splitModel } from "../src/providers.mjs";
+import { checkModel, checkProviders, splitModel } from "../src/providers.mjs";
 import { buildInvocation, parseResultBlock, reduceEvents, resolveToolPackages } from "../src/run.mjs";
 
 const fixture = (name) => readFileSync(path.join(import.meta.dirname, "fixtures", name), "utf8").trim().split("\n").map((l) => JSON.parse(l));
@@ -18,9 +18,17 @@ test("provider policy denies openai-codex and allows others", () => {
   assert.doesNotThrow(() => checkProviders(["gpt-team", "ninfer-tailscale", "deepseek"]));
 });
 
+test("gpt-team is restricted to the gpt-6 series", () => {
+  assert.doesNotThrow(() => checkModel("gpt-team", "gpt-6-luna"));
+  assert.doesNotThrow(() => checkModel("gpt-team", "gpt-6.1-sol"));
+  assert.throws(() => checkModel("gpt-team", "gpt-5.6-terra"), /not allowed/);
+  assert.throws(() => checkModel("gpt-team", "gpt-5.4-mini"), /not allowed/);
+  assert.doesNotThrow(() => checkModel("deepseek", "anything"));
+});
+
 test("buildInvocation isolates discovery and always loads the guard first", () => {
   const argv = buildInvocation({
-    model: "gpt-team/gpt-5.6-luna", thinking: "low", tools: ["read", "web_search"],
+    model: "gpt-team/gpt-6-luna", thinking: "low", tools: ["read", "web_search"],
     extensionPaths: ["/pkg/web"], skillPaths: [], promptPaths: [], appendSystemFiles: ["/snap/APPEND_SYSTEM.md"],
     context: "none", sessionDir: "/run/sessions", task: "-starts with dash",
   });

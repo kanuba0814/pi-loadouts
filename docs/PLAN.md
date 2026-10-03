@@ -69,7 +69,7 @@ evals/cases/*.yaml    # 这份 loadout 的回归用例
   "purpose": "按验收矩阵实施单个窄改动并自证",
   "harness": ">=0.1 <0.2",
   "pi": ">=0.86",
-  "model": "gpt-team/gpt-5.6-terra", "thinking": "medium",
+  "model": "gpt-team/gpt-6.1-sol", "thinking": "medium",
   "providers": ["gpt-team"],                       // 决定 auth/models 链接白名单
   "tools": ["read", "grep", "find", "ls", "bash", "edit", "write"],
   "extensions": ["extensions/ledger.ts"], "skills": [], "prompts": [],
@@ -169,7 +169,7 @@ evals/cases/*.yaml    # 这份 loadout 的回归用例
 
 | 策略 | provider | 说明 |
 |------|----------|------|
-| free | gpt-team | 默认 `gpt-5.6-luna`；terra 做实施，sol 做判断。实测 luna 一次 scout 约 $0.003–0.008，terra 一次约 $0.027 |
+| free | gpt-team | 仅限 gpt-6 系列（`restrictModels`）：默认 `gpt-6-luna`；`gpt-6.1-sol` 做实施和判断。以下为 gpt-5.6 时期实测：实测 luna 一次 scout 约 $0.003–0.008，terra 一次约 $0.027 |
 | free | ninfer-tailscale / qwen3.8-27b-ninfer | 运行前做健康检查。**当前宕机**：`ninfer.service` 于 09-22 正常退出（status 0），处于 inactive；harness 不会自行启动它。prefill 约 76 tok/s，只适合小上下文任务（`context:none`、少量工具） |
 | explicit | deepseek、openrouter、kimi-coding、4router-*、volcengine-* 等 | 必须在 `--model` 或 loadout 中点名才会使用。volcengine-coding-plan 订阅已过期（400 InvalidSubscription） |
 | deny | openai-codex | 留给用户的 OAuth 订阅，永不进入 run 的 auth.json |

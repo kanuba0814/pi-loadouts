@@ -1,26 +1,18 @@
 {
-  "$comment": "Provider policy for pi-loadouts. free = usable by default; explicit = only when a loadout/run names it; deny = never materialized into run auth.",
+  "$comment": "Provider policy for pi-loadouts. free = usable by default; explicit = only when a loadout/run names it; deny = never materialized into run auth. restrictModels = only the listed model ids may run, and only they are materialized.",
   "providers": {
     "gpt-team": {
       "policy": "free",
+      "restrictModels": true,
       "models": {
-        "gpt-5.6-luna": {
+        "gpt-6-luna": {
           "role": "cheap/fast: scout, summarize, classify"
         },
-        "gpt-5.6-terra": {
-          "role": "implementation worker"
-        },
-        "gpt-5.6-sol": {
-          "role": "planning, hard judgment"
-        },
-        "gpt-5.6": {
-          "role": "general"
-        },
-        "gpt-5.4-mini": {
-          "role": "cheap fallback"
+        "gpt-6.1-sol": {
+          "role": "implementation worker, planning, hard judgment"
         }
       },
-      "default": "gpt-5.6-luna"
+      "default": "gpt-6-luna"
     },
     "ninfer-tailscale": {
       "policy": "free",
@@ -72,5 +64,5 @@
       "notes": "OAuth subscription reserved for the user; never used by loadouts."
     }
   },
-  "defaultModel": "gpt-team/gpt-5.6-luna"
+  "defaultModel": "gpt-team/gpt-6-luna"
 }

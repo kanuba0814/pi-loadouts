@@ -11,7 +11,7 @@ description: Default way to delegate work to a sub-agent. Runs pi agents on gpt-
 
 ```sh
 ~/pi-func/pi-loadouts/bin/pl list                 # loadout branches / tags
-~/pi-func/pi-loadouts/bin/pl models               # free: gpt-team (luna cheap, terra worker, sol judgment); explicit: others; deny: openai-codex
+~/pi-func/pi-loadouts/bin/pl models               # free: gpt-team gpt-6 only (gpt-6-luna cheap, gpt-6.1-sol worker/judgment; gpt-5.x rejected); explicit: others; deny: openai-codex
 ~/pi-func/pi-loadouts/bin/pl catalog              # prebuilt tools with risk class (read/write/exec/network/orchestration/interactive)
 ```
 
@@ -36,6 +36,20 @@ Foreground vs background:
 
 Worker task files use the handoff contract: **Outcome, Binding decisions, Current scope, Acceptance matrix (incl. negative cases), Consumer-seam validation, Stop/escalate**. Put the acceptance commands you care about in `--verify`; pl runs them itself after pi exits, so the worker's self-report is not the gate.
 
+### Writing the task for GPT-6
+
+GPT-6 treats every line as binding, already tests its own work, and may stop after a first pass unless "done" is defined. Lean, explicit tasks score better and cost fewer tokens. For every `--task`:
+
+- **Done means…**: spell out completion (implemented + verify passes + output inspected + caused failures fixed; for scouts: every question answered with path:line or "not found"). Never end with "propose a plan" unless a plan is the deliverable.
+- **Decision boundaries, once**: what it decides alone vs. the specific conditions to stop and report. No blanket "ask first" / "do not touch" repeats.
+- **Authorize the safe loop**: name local commands it may run and rerun freely (tests on disposable fixtures, builds, reads).
+- **Calibrate verification**: name the checks this change needs; no generic "be thorough / add tests".
+- **Conditional context**: exact paths, symbols and facts you already know; "use X.md if you touch Y", never "read all docs first".
+- **Output shape**: summary = what changed, what was checked (with result), what is open; plain prose or short lists.
+- Model/effort: luna for clear focused tasks, sol for judgment; raise effort only when a lower level failed on this kind of task.
+
+Full rationale, wording rules and a worked skeleton: `references/gpt6-prompting.md` (read it before writing a worker task file).
+
 ## Read the result
 
 - `status: ok` — contract satisfied and every `--verify` passed. Still review `git observed:` / diff in the printed worktree before merging.
@@ -51,4 +65,4 @@ Worker task files use the handoff contract: **Outcome, Binding decisions, Curren
 3. `~/pi-func/pi-loadouts/bin/pl doctor --dir .wt/<name>` must be OK (no FAIL). Fix every FAIL; review each WARN.
 4. One smoke `pl run` on a representative task; then commit on the loadout branch. One variable per later commit.
 
-Ad-hoc experiments without a branch: `~/pi-func/pi-loadouts/bin/pl run --tools read,my_tool --ext ./my_tool.ts --model gpt-team/gpt-5.6-terra:low --task ...` (run `pl doctor` with the same flags first).
+Ad-hoc experiments without a branch: `~/pi-func/pi-loadouts/bin/pl run --tools read,my_tool --ext ./my_tool.ts --model gpt-team/gpt-6.1-sol:low --task ...` (run `pl doctor` with the same flags first).

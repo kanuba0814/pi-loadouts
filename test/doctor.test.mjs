@@ -7,7 +7,7 @@ import { evaluate } from "../src/doctor.mjs";
 const baseProbe = () => JSON.parse(readFileSync(path.join(import.meta.dirname, "fixtures/scout-probe.json"), "utf8"));
 const prepared = (over = {}) => ({
   manifest: { skills: [], budget: {} }, spec: { context: "none", thinking: "low" }, tools: ["read", "grep", "find", "ls"],
-  cwd: "/work/repo", warnings: [], env: { PL_WRITE_SCOPE: "none" }, model: "gpt-team/gpt-5.6-luna", ...over,
+  cwd: "/work/repo", warnings: [], env: { PL_WRITE_SCOPE: "none" }, model: "gpt-team/gpt-6-luna", ...over,
 });
 const levels = (checks, name) => checks.filter((c) => c.check.startsWith(name)).map((c) => c.level);
 const run = (probe = baseProbe(), prep = prepared(), extra = {}) =>
@@ -39,7 +39,7 @@ test("skills from outside the snapshot fail", () => {
 
 test("model mismatch, model call, and prompt budget fail", () => {
   const p = baseProbe();
-  p.model = "gpt-team/gpt-5.6-sol";
+  p.model = "gpt-team/gpt-6.1-sol";
   assert.deepEqual(levels(run(p), "model"), ["FAIL"]);
   assert.deepEqual(levels(run(baseProbe(), prepared(), { modelCalled: true }), "no model call"), ["FAIL"]);
   const tight = prepared({ manifest: { skills: [], budget: { maxSystemPromptTokens: 10 } } });
