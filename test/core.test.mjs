@@ -78,10 +78,37 @@ test("parseResultBlock takes the last json block with status and ignores others"
 test("decideStatus: verify gates only claimed success; infra failures win", async () => {
   const { decideStatus } = await import("../src/run.mjs");
   const base = { timedOut: false, exitCode: 0, guardBlocks: [], verify: [{ exitCode: 1 }] };
-  assert.equal(decideStatus({ ...base, result: { status: "done" } }), "verify_failed");
-  assert.equal(decideStatus({ ...base, result: { status: "done" }, verify: [{ exitCode: 0 }] }), "ok");
-  assert.equal(decideStatus({ ...base, result: { status: "blocked" } }), "reported_blocked");
+  const full = (status, evidence = ["npm test → 20 pass"]) => ({ status, summary: "s", evidence, changed_files: [], open_issues: [] });
+  assert.equal(decideStatus({ ...base, result: full("done") }), "verify_failed");
+  assert.equal(decideStatus({ ...base, result: full("done"), verify: [{ exitCode: 0 }] }), "ok");
+  assert.equal(decideStatus({ ...base, result: full("blocked", []) }), "reported_blocked");
   assert.equal(decideStatus({ ...base, result: undefined }), "contract_violation");
-  assert.equal(decideStatus({ ...base, guardBlocks: [{ kind: "budget" }], result: { status: "done" } }), "budget_exceeded");
-  assert.equal(decideStatus({ ...base, timedOut: true, result: { status: "done" } }), "timeout");
+  assert.equal(decideStatus({ ...base, guardBlocks: [{ kind: "budget" }], result: full("done") }), "budget_exceeded");
+  assert.equal(decideStatus({ ...base, timedOut: true, result: full("done") }), "timeout");
+});
+
+test("an incomplete result block is a contract violation, never ok", async () => {
+  const { decideStatus, contractErrors } = await import("../src/run.mjs");
+  const ok = { timedOut: false, exitCode: 0, guardBlocks: [], verify: [{ exitCode: 0 }] };
+  assert.equal(decideStatus({ ...ok, result: { status: "done" } }), "contract_violation");
+  assert.equal(decideStatus({ ...ok, result: { status: "done", summary: "s", evidence: [], changed_files: [], open_issues: [] } }), "contract_violation", "done without evidence");
+  assert.equal(decideStatus({ ...ok, result: { status: "finished", summary: "s", evidence: ["x"], changed_files: [], open_issues: [] } }), "contract_violation", "unknown status");
+  assert.equal(decideStatus({ ...ok, result: { status: "done", summary: "s", evidence: ["x"], changed_files: "a.txt", open_issues: [] } }), "contract_violation");
+  assert.deepEqual(contractErrors({ status: "partial", summary: "s", evidence: [], changed_files: [], open_issues: ["needs a decision"], acceptance: [] }), [], "extra fields are allowed");
+});
+
+test("formatSummary stays within 2 KB of UTF-8 and keeps the record path", async () => {
+  const { formatSummary, SUMMARY_MAX_BYTES } = await import("../src/run.mjs");
+  const record = {
+    status: "ok", exitCode: 0, durationSec: 1, loadout: { ref: "(ad-hoc)" }, unresolvedTools: [],
+    summary: { models: ["m"], turns: 1, toolCalls: 1, toolErrors: 0, blocked: 0, tokens: { input: 1, output: 1, cacheRead: 0 }, cost: 0 },
+    verify: Array.from({ length: 6 }, (_, i) => ({ cmd: `check ${i}`, exitCode: 1, tail: "失败".repeat(300) })),
+    warnings: ["警告".repeat(200)],
+    result: { status: "done", summary: "总结".repeat(800), evidence: ["x"], changed_files: [], open_issues: [] },
+  };
+  const out = formatSummary({ record, finalText: "", runDir: "/tmp/run-x" });
+  assert.ok(Buffer.byteLength(out, "utf8") <= SUMMARY_MAX_BYTES, `${Buffer.byteLength(out, "utf8")} bytes`);
+  assert.ok(out.endsWith("record: /tmp/run-x/record.json"));
+  assert.match(out, /truncated/);
+  assert.ok(!out.includes("\ufffd"), "no character split in half");
 });

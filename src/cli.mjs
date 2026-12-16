@@ -105,6 +105,10 @@ async function main(argv) {
     const targets = values.all
       ? listLoadouts().map((l) => l.split(" ")[0]).filter((r) => r.startsWith("loadout/") && !/\/v\d+$/.test(r))
       : [positionals[0] ?? null];
+    if (values.all && !targets.length) {
+      console.error("pl doctor --all: no loadout/* branches found (local or origin/); run git fetch?");
+      return 2;
+    }
     let failed = 0;
     for (const target of targets) {
       const opts = runOpts(values);

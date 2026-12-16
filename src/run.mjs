@@ -88,11 +88,24 @@ export function decideStatus({ timedOut, exitCode, stopReason, guardBlocks = [],
   if (timedOut) return "timeout";
   if (exitCode !== 0 || stopReason === "error") return "error";
   if (guardBlocks.some((b) => b.kind === "budget")) return "budget_exceeded";
-  if (!result) return "contract_violation";
+  if (!result || contractErrors(result).length) return "contract_violation";
   if (result.status !== "done") return `reported_${result.status}`;
   // Verification gates only a claimed success; a blocked/partial report keeps its status and the
   // verify results are recorded as context (e.g. a baseline that was already red).
   return verify.some((v) => v.exitCode !== 0) ? "verify_failed" : "ok";
+}
+
+/** Pure: what is missing or malformed in a result block, against RESULT_CONTRACT. Empty = complete.
+ *  A "done" claim must carry at least one piece of evidence. */
+export function contractErrors(r) {
+  const errs = [];
+  if (!["done", "partial", "blocked"].includes(r?.status)) errs.push(`status must be done|partial|blocked, got ${JSON.stringify(r?.status)}`);
+  if (typeof r?.summary !== "string" || !r.summary.trim()) errs.push("summary must be a non-empty string");
+  for (const k of ["evidence", "changed_files", "open_issues"]) {
+    if (!Array.isArray(r?.[k]) || r[k].some((x) => typeof x !== "string")) errs.push(`${k} must be an array of strings`);
+  }
+  if (r?.status === "done" && Array.isArray(r.evidence) && r.evidence.length === 0) errs.push("done needs at least one evidence entry");
+  return errs;
 }
 
 /** Find the last ```json block carrying a "status" key in the final text. */
@@ -306,6 +319,7 @@ export async function run(opts) {
     }
   }
   if (observed?.commits.length) warnings.push(`worker created commits: ${observed.commits.join("; ")}`);
+  if (result) for (const e of contractErrors(result)) warnings.push(`result contract: ${e}`);
   const { PL_GUARD_LOG, PL_MAX_TOOL_CALLS, ...verifyEnv } = env;
   const verify = !timedOut && !interrupted && opts.verify?.length ? runVerify(cwd, opts.verify, verifyEnv) : [];
   const status = interrupted ? "interrupted" : decideStatus({ timedOut, exitCode, stopReason: summary.stopReason, guardBlocks, result, verify });
@@ -326,7 +340,28 @@ export async function run(opts) {
   return { record, finalText: summary.finalText, runDir };
 }
 
-export function formatSummary({ record, finalText, runDir }, maxChars = 1500) {
+/** Cut a string to at most maxBytes of UTF-8 without splitting a character. */
+export function truncateBytes(str, maxBytes) {
+  const buf = Buffer.from(str, "utf8");
+  if (buf.length <= maxBytes) return str;
+  let end = Math.max(0, maxBytes);
+  while (end > 0 && (buf[end] & 0xc0) === 0x80) end--; // back off to a character boundary
+  return buf.subarray(0, end).toString("utf8");
+}
+
+export const SUMMARY_MAX_BYTES = 2048;
+
+/** The text handed back to Claude: at most SUMMARY_MAX_BYTES (UTF-8); the record path line is always kept. */
+export function formatSummary(res, maxChars = 1500) {
+  const text = formatSummaryLines(res, maxChars);
+  const nl = text.lastIndexOf("\n");
+  const tail = text.slice(nl); // "\nrecord: ..."
+  if (Buffer.byteLength(text, "utf8") <= SUMMARY_MAX_BYTES) return text;
+  const mark = "\n…(truncated; full output in record.json)";
+  return truncateBytes(text.slice(0, nl), SUMMARY_MAX_BYTES - Buffer.byteLength(mark + tail, "utf8")) + mark + tail;
+}
+
+function formatSummaryLines({ record, finalText, runDir }, maxChars) {
   const s = record.summary;
   const lines = [
     `status: ${record.status}  (exit ${record.exitCode}, ${record.durationSec}s)`,

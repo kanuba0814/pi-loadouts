@@ -7,21 +7,29 @@ import path from "node:path";
 export const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 export const CACHE = process.env.PL_CACHE ?? path.join(os.homedir(), ".cache/pi-loadouts");
 
-const git = (...args) => execFileSync("git", ["-C", REPO, ...args], { encoding: "utf8" }).trim();
+const gitIn = (repo, ...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" }).trim();
 
-export function listLoadouts() {
-  const out = git("for-each-ref", "--format=%(refname:short) %(objectname:short) %(subject)", "refs/heads/loadout/", "refs/tags/loadout/");
-  return out ? out.split("\n") : [];
+/** Loadout refs: local branches and tags, plus remote-tracking branches of a fresh clone (origin/loadout/x is
+ *  listed as loadout/x unless a local branch of that name exists). Lines: "<ref> <short sha> <subject>". */
+export function listLoadouts(repo = REPO) {
+  const fmt = "--format=%(refname:short) %(objectname:short) %(subject)";
+  const local = gitIn(repo, "for-each-ref", fmt, "refs/heads/loadout/", "refs/tags/loadout/").split("\n").filter(Boolean);
+  const names = new Set(local.map((l) => l.split(" ")[0]));
+  const remote = gitIn(repo, "for-each-ref", fmt, "refs/remotes/origin/loadout/").split("\n").filter(Boolean)
+    .map((l) => l.replace(/^origin\//, ""))
+    .filter((l) => !names.has(l.split(" ")[0]));
+  return [...local, ...remote];
 }
 
-export function resolveRef(ref) {
-  const candidates = ref.startsWith("loadout/") ? [ref] : [`loadout/${ref}`, ref];
+export function resolveRef(ref, repo = REPO) {
+  const name = ref.startsWith("loadout/") ? ref : `loadout/${ref}`;
+  const candidates = ref.startsWith("loadout/") ? [ref, `origin/${ref}`] : [name, `origin/${name}`, ref];
   for (const c of candidates) {
     try {
-      return { ref: c, sha: git("rev-parse", "--verify", "--quiet", `${c}^{commit}`) };
+      return { ref: c.replace(/^origin\//, ""), sha: gitIn(repo, "rev-parse", "--verify", "--quiet", `${c}^{commit}`) };
     } catch {}
   }
-  throw new Error(`loadout ref not found: ${ref}`);
+  throw new Error(`loadout ref not found: ${ref} (also looked for origin/${name}; run git fetch?)`);
 }
 
 function makeReadOnly(dir) {
